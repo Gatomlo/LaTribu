@@ -186,6 +186,20 @@ function stepList(o, can) {
   const box = (x) => (done && each && !x.approved ? `<span class="sbox lost" aria-hidden="true">${ic('x')}</span>` : `<span class="sbox ${x.checked ? 'on' : ''}" aria-hidden="true">${x.checked ? ic('check') : ''}</span>`);
   return `<div style="margin-top:6px">${o.steps.map((x) => `<button class="sstep ${x.checked ? 'ck' : ''}" ${can ? `data-a="step" data-id="${o.id}" data-step="${x.id}" data-on="${x.checked ? 0 : 1}"` : 'disabled'}>${box(x)}<span class="sp">${esc(x.label)}</span>${each ? `<b>+${x.points}</b>` : ''}</button>`).join('')}<div class="mini">${n}/${o.steps.length}${each && !done ? ' · non faites : 0 pt' : ''}${each && o.stepsBonus ? ` · bonus +${o.stepsBonus} si tout est fait` : ''}</div>${can && each && n > 0 && n < o.steps.length ? '<div class="mini send-hint">Quand tu as fini, appuie sur la grande case ✓ pour envoyer.</div>' : ''}${can && n === o.steps.length ? '<div class="mini send-hint">Tout est coché : appuie sur la grande case ✓ pour envoyer.</div>' : ''}</div>`;
 }
+// Validation parent : en mode « points par sous-tâche », chaque sous-tâche cochée se valide ou non (décochée = perdue).
+const desel = (S.desel = {});
+const reviewPts = (o) => {
+  if (o.stepsMode !== 'each') return o.points;
+  const ok = o.steps.filter((x) => x.checked && !(desel[o.id] || []).includes(x.id));
+  return ok.reduce((n, x) => n + x.points, 0) + (ok.length === o.steps.length ? o.stepsBonus || 0 : 0);
+};
+function reviewSteps(o) {
+  if (o.stepsMode !== 'each') return stepList(o, false);
+  return `<div style="margin-top:6px">${o.steps.map((x) => {
+    const on = x.checked && !(desel[o.id] || []).includes(x.id);
+    return `<button class="sstep" ${x.checked ? `data-a="rvstep" data-id="${o.id}" data-step="${x.id}"` : 'disabled'} style="${on ? '' : 'opacity:.6'}"><span class="sbox ${on ? 'on' : 'lost'}" aria-hidden="true">${ic(on ? 'check' : 'x')}</span><span class="sp">${esc(x.label)}${x.checked ? '' : ' (non faite)'}</span><b>+${x.points}</b></button>`;
+  }).join('')}</div>`;
+}
 // Mission de l'enfant : icône de la tâche en haut à gauche, grande case « fait » à droite, sous-tâches sur toute la largeur dessous.
 function missionRow(o, interactive) {
   const st = o.status, can = interactive && (st === 'todo' || st === 'refused');
