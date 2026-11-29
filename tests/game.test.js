@@ -210,3 +210,30 @@ test('couleur de l\'enfant : choisie par le parent ou par l\'enfant, 8 couleurs'
   assert.equal((await parent('kids')).data.find((x) => x.id === k).palette, 6);
   assert.equal((await parent('me/palette', 'PUT', { palette: 2 })).status, 403, 'réservé à l\'enfant connecté');
 });
+
+test('actualisation automatique : le signal change quand un parent donne des points, valide ou refuse', async () => {
+  const parent = client(), kid = client();
+  await parent('login', 'POST', { email: 'p@x.be', password: 'motdepasse1' });
+  const k = (await parent('kids', 'POST', { name: 'Pulse', pin: '9191' })).data.id;
+  await kid(`kids/${k}/login`, 'POST', { pin: '9191' });
+  const v = async () => (await kid('me/pulse')).data.v;
+  assert.equal((await kid('me/pulse')).status, 200);
+  const v0 = await v();
+  assert.equal(await v(), v0, 'stable tant que rien ne bouge');
+  await parent(`kids/${k}/adjust`, 'POST', { delta: 25, label: 'cadeau' });
+  const v1 = await v();
+  assert.notEqual(v1, v0, 'points donnés');
+  const t = (await parent('tasks', 'POST', { title: 'Pulse', points: 5, kids: [k], repeat: 'daily' })).data.id;
+  const v2 = await v();
+  assert.notEqual(v2, v1, 'nouvelle mission');
+  const occ = (await kid('me/missions')).data.today.find((o) => o.taskId === t).id;
+  await kid(`occurrences/${occ}/done`, 'POST', {});
+  const v3 = await v();
+  assert.notEqual(v3, v2, 'mission envoyée');
+  assert.notEqual((await parent('pulse')).data.v, undefined);
+  const pv = (await parent('pulse')).data.v;
+  await parent(`occurrences/${occ}/refuse`, 'POST', { note: 'non' });
+  assert.notEqual(await v(), v3, 'refus visible');
+  assert.notEqual((await parent('pulse')).data.v, pv, 'le signal parent change quand il n\'y a plus de mission à valider');
+  assert.equal((await kid('pulse')).status, 403, 'le signal parent est réservé aux parents');
+});

@@ -128,6 +128,7 @@ async function refresh() {
 
 // ---------- Rendu ----------
 function render() {
+  document.body.dataset.view = S.view; $('#app').dataset.tab = S.tab; // le style de bureau en dépend
   document.querySelectorAll('.sheet-bg').forEach((e) => e.remove());
   const a = $('#app'), nav = $('#nav'), root = document.documentElement;
   if (S.view === 'kid' && S.me) { const c = palOf(S.me); root.style.setProperty('--acc', c[0]); root.style.setProperty('--acc2', c[1]); } // accent = couleur de l'enfant
@@ -208,8 +209,8 @@ function missionRow(o, interactive) {
   const ready = sendable && o.steps && o.steps.length > 0; // sous-tâches faites (en tout ou en partie) mais pas encore envoyées
   const box = interactive ? `<button class="chk ${st}${ready ? ' ready' : ''}" data-a="done" data-id="${o.id}" aria-label="${st === 'todo' || st === 'refused' ? 'Marquer comme fait' : st === 'wait' ? 'Envoyé aux parents' : 'Validé'}" ${sendable ? '' : 'disabled'}>${icon}</button>` : '';
   const pts = `<span class="pts">+${o.points}</span>`;
-  return `<div class="task mission ${st === 'refused' ? '' : st}"><div class="ic">${esc(o.icon)}</div><div class="sp"><b>${esc(o.title)}</b>
-    <small>${interactive ? pts : ''}${esc(o.label)}${o.photoRequired && (st === 'todo' || st === 'refused') ? `<span class="chip" style="padding:2px 7px;font-size:11px">${ic('camera')}Photo</span>` : ''}${o.queued ? '<span class="chip" style="padding:2px 7px;font-size:11px">En attente d\'envoi</span>' : ''}${o.remindAt ? `<span class="chip" style="padding:2px 7px;font-size:11px">${ic('bell')}${esc(o.remindAt)}</span>` : ''}</small>
+  return `<div class="task mission ${st === 'refused' ? '' : st}${o.late ? ' late' : ''}"><div class="ic">${esc(o.icon)}</div><div class="sp"><b>${esc(o.title)}</b>
+    <small>${o.late ? '<span class="chip coral">Hier</span>' : ''}${interactive ? pts : ''}${esc(o.label)}${o.photoRequired && (st === 'todo' || st === 'refused') ? `<span class="chip" style="padding:2px 7px;font-size:11px">${ic('camera')}Photo</span>` : ''}${o.queued ? '<span class="chip" style="padding:2px 7px;font-size:11px">En attente d\'envoi</span>' : ''}${o.remindAt ? `<span class="chip" style="padding:2px 7px;font-size:11px">${ic('bell')}${esc(o.remindAt)}</span>` : ''}</small>
     ${o.description ? `<div class="mini" style="margin-top:3px">${esc(o.description)}</div>` : ''}${st === 'refused' ? `<div class="mini" style="margin-top:3px;color:var(--ko)">Refusé${o.note ? ' : ' + esc(o.note) : ''}. À refaire.</div>` : ''}${interactive ? '' : stepList(o, can)}</div>
     ${interactive ? box : pts}${interactive && o.steps && o.steps.length ? `<div class="msteps">${stepList(o, can)}</div>` : ''}</div>`;
 }
@@ -225,9 +226,14 @@ function histRow(h) {
 }
 const kudosCard = () => (S.me.kudos && S.me.kudos.length ? `<div class="sec">Bravos reçus</div>${S.me.kudos.slice(0, 3).map((k) => `<div class="line"><div style="width:52px;flex:none">${stk(k.sticker)}</div><div class="sp"><b style="font-size:14px">${esc(k.label)}</b><div class="mini">${k.note ? esc(k.note) + ' · ' : ''}${dl(k.at)}</div></div>${k.points ? `<span class="pts">+${k.points}</span>` : ''}</div>`).join('')}` : '');
 // Envoi tardif : les missions d'hier non envoyées restent possibles jusqu'à midi (ou toute la journée).
-const lateSection = () => ((S.missions.late || []).length
-  ? `<div class="sec">Hier · encore à envoyer</div><p class="mini" style="margin:-6px 0 4px">${S.missions.lateUntil === 'day' ? 'Tu peux encore les envoyer aujourd\'hui.' : 'Tu peux encore les envoyer jusqu\'à midi.'}</p>${S.missions.late.map((o) => missionRow(o, true)).join('')}`
-  : '');
+// Missions d'hier non envoyées : mises à part, repliées et placées après celles d'aujourd'hui (pour ne pas les confondre).
+const lateSection = () => {
+  const L = S.missions.late || [];
+  if (!L.length) return '';
+  const y = new Date(Date.now() - 864e5).toLocaleDateString('fr-BE', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Brussels' });
+  const open = !!S.lateOpen;
+  return `<div class="latebox"><button class="latehead" data-a="togglelate" aria-expanded="${open}"><span class="sp"><b>Hier · ${L.length} mission${L.length > 1 ? 's' : ''} pas envoyée${L.length > 1 ? 's' : ''}</b><small>${esc(y)} · ${S.missions.lateUntil === 'day' ? 'encore possible aujourd\'hui' : 'encore possible jusqu\'à midi'}</small></span>${ic(open ? 'chevl' : 'chevr')}</button>${open ? `<div class="latewarn">Ces missions sont celles d'<b>hier</b>. Ne coche ici que ce que tu as vraiment fait hier : ce que tu fais aujourd'hui se coche dans la liste d'aujourd'hui.</div>${L.map((o) => missionRow(o, true)).join('')}` : ''}</div>`;
+};
 function renderKid(a, nav) {
   const m = S.me;
   nav.innerHTML = tabs([['home', 'home', 'Accueil'], ['missions', 'target', 'Missions'], ['shop', 'bag', 'Magasin'], ['me', 'user', 'Moi']], S.tab);
@@ -241,9 +247,9 @@ function renderKid(a, nav) {
   const preview = S.viewAs ? `<div style="position:sticky;top:0;z-index:5;display:flex;gap:10px;align-items:center;justify-content:space-between;background:#2a2418;color:#fff;padding:8px 8px 8px 14px;border-radius:12px;margin-bottom:10px;font-size:13px">${ic('user')}<span class="sp">Vue de <b>${esc(m.name)}</b> · lecture seule</span><button class="btn sm" data-a="exitview">Quitter</button></div>` : '';
   if (S.tab === 'home') {
     const done = M.today.filter((o) => o.status === 'done').length;
-    a.innerHTML = greet + hero + offlineBanner() + readyBanner() + pushBanner() + kudosCard() + goalCard() + lateSection() + (M.today.length
+    a.innerHTML = greet + hero + offlineBanner() + readyBanner() + pushBanner() + kudosCard() + goalCard() + (M.today.length
       ? `<div class="row" style="margin-top:26px;justify-content:space-between"><h2 style="font-size:22px">Aujourd'hui</h2><span class="mini" style="font-weight:600">${done} sur ${M.today.length} faites</span></div><div class="dayseg" style="grid-template-columns:repeat(${M.today.length},1fr)" aria-hidden="true">${M.today.map((o) => `<i class="${o.status === 'done' ? 'on' : ''}"></i>`).join('')}</div>${byMoment(M.today)}`
-      : '<div class="card mini" style="margin-top:14px;text-align:center">Rien de prévu aujourd\'hui. Jette un œil aux missions à prendre.</div>');
+      : '<div class="card mini" style="margin-top:14px;text-align:center">Rien de prévu aujourd\'hui. Jette un œil aux missions à prendre.</div>') + lateSection();
   } else if (S.tab === 'missions') {
     a.innerHTML = `<h2>Missions</h2><div class="sec">À prendre</div>` + (M.open.length ? M.open.map((o) => `<div class="task"><div class="ic">${esc(o.icon)}</div><div class="sp"><b>${esc(o.title)}</b><small>${o.kind === 'open' ? 'Sans date' : 'Pour aujourd\'hui'} · premier arrivé, premier servi</small>${o.description ? `<div class="mini" style="margin-top:3px">${esc(o.description)}</div>` : ''}</div><span class="pts">+${o.points}</span><button class="btn sm" data-a="claim" data-id="${o.id}">Prendre</button></div>`).join('') : emptyCard('Rien à prendre pour le moment.'))
       + `<div class="sec">À venir</div>` + (M.upcoming.length ? M.upcoming.map((o) => missionRow({ ...o, label: o.label }, false)).join('') : emptyCard('Rien de prévu les prochains jours.'));
@@ -284,6 +290,14 @@ function sheetFilters() {
   <div class="row" style="margin-top:20px;gap:8px"><button class="btn ghost sp" data-a="filterreset" data-k="${S.fkind}">Réinitialiser</button><button class="btn sp" data-a="closesheet">Voir ${n} ${tasks ? 'tâche' : 'récompense'}${n > 1 ? 's' : ''}</button></div>`;
 }
 
+// Missions déclarées à valider : celles d'aujourd'hui, puis (à part) celles des jours précédents envoyées après coup.
+const reviewRow = (o) => `<div class="pair"><div class="task wait"><div class="ic">${esc(o.icon)}</div><div class="sp"><b>${esc(o.title)}</b><small>${kidBadge(o.kidId)} ${dl(o.doneAt)}${o.dueDate && o.dueDate !== todayStr() ? `<span class="chip" style="padding:2px 7px;font-size:11px">Pour le ${frd(o.dueDate)}</span>` : ''}</small>${o.photoSkipped ? `<div class="mini" style="color:var(--ko);margin-top:3px">${ic('camera')} Photo non fournie${o.photoNote ? ' : ' + esc(o.photoNote) : ''}</div>` : ''}${reviewSteps(o)}</div>${o.hasPhoto ? `<img class="thumb" src="api/occurrences/${o.id}/photo" alt="Photo" data-a="viewphoto" data-id="${o.id}">` : ''}<span class="pts">+${reviewPts(o)}</span></div>
+      <div class="row" style="margin-top:8px"><button class="btn ko sp" data-a="refusesheet" data-id="${o.id}">Refuser</button><button class="btn ok sp" data-a="approve" data-id="${o.id}">Valider</button></div></div>`;
+const reviewList = () => {
+  const t = todayStr(), cur = S.review.filter((o) => !o.dueDate || o.dueDate >= t), old = S.review.filter((o) => o.dueDate && o.dueDate < t);
+  return (cur.map(reviewRow).join('') || (old.length ? '' : emptyCard('Aucune mission en attente.')))
+    + (old.length ? `<div class="sec">Jours précédents · ${old.length}</div><p class="mini" style="margin:-6px 2px 4px">Envoyées après coup : vérifie qu'elles correspondent bien à ce qui a été fait ce jour-là.</p>${old.map(reviewRow).join('')}` : '');
+};
 // ---------- Parent ----------
 function renderParent(a, nav) {
   nav.innerHTML = tabs([['home', 'check', 'À valider'], ['tasks', 'list', 'Tâches'], ['shops', 'bag', 'Magasins'], ['kids', 'users', 'Enfants'], ['set', 'gear', 'Réglages']], S.tab, { home: S.review.length + S.pending.length });
@@ -293,17 +307,16 @@ function renderParent(a, nav) {
   }
   if (S.tab === 'home') {
     a.innerHTML = `<h2>À valider</h2><p class="mini" style="margin-top:2px">${S.review.length + S.pending.length ? 'Des décisions t\'attendent.' : 'Rien à valider pour le moment.'}</p>${pushBanner()}<div class="sec">Missions déclarées (${S.review.length})</div>` +
-      (S.review.map((o) => `<div class="task wait"><div class="ic">${esc(o.icon)}</div><div class="sp"><b>${esc(o.title)}</b><small>${kidBadge(o.kidId)} ${dl(o.doneAt)}${o.dueDate && o.dueDate !== todayStr() ? `<span class="chip" style="padding:2px 7px;font-size:11px">Pour le ${frd(o.dueDate)}</span>` : ''}</small>${o.photoSkipped ? `<div class="mini" style="color:var(--ko);margin-top:3px">${ic('camera')} Photo non fournie${o.photoNote ? ' : ' + esc(o.photoNote) : ''}</div>` : ''}${reviewSteps(o)}</div>${o.hasPhoto ? `<img class="thumb" src="api/occurrences/${o.id}/photo" alt="Photo" data-a="viewphoto" data-id="${o.id}">` : ''}<span class="pts">+${reviewPts(o)}</span></div>
-      <div class="row" style="margin-top:8px"><button class="btn ko sp" data-a="refusesheet" data-id="${o.id}">Refuser</button><button class="btn ok sp" data-a="approve" data-id="${o.id}">Valider</button></div>`).join('') || emptyCard('Aucune mission en attente.')) + purchasesSection();
+      reviewList() + purchasesSection();
   } else if (S.tab === 'tasks') {
     const shown = S.tasks.filter(taskMatch);
     const plan = shown.filter((t) => t.kind === 'plan'), open = shown.filter((t) => t.kind === 'open');
     const row = (t) => `<div class="task" data-a="edittask" data-id="${t.id}"><div class="ic">${esc(t.icon)}</div><div class="sp"><b>${esc(t.title)}</b><small>${(t.kids.length ? t.kids.map(kidBadge).join('') : kidBadge(null))} ${t.moment ? MOMENTS.find((m) => m[0] === t.moment)[1] + ' · ' : ''}${esc(t.label)}${t.remindAt ? `<span class="chip" style="padding:2px 7px;font-size:11px">${ic('bell')}${esc(t.remindAt)}</span>` : ''}${t.photoRequired ? `<span class="chip" style="padding:2px 7px;font-size:11px" title="Photo preuve demandée">${ic('camera')}Photo</span>` : ''}</small>${t.description ? `<div class="mini" style="margin-top:3px">${esc(t.description)}</div>` : ''}${t.steps && t.steps.length ? `<div class="mini" style="margin-top:3px">${t.steps.length} sous-tâche${t.steps.length > 1 ? 's' : ''}</div>` : ''}</div><span class="pts">${t.points}</span></div>`;
     a.innerHTML = `<div class="row" style="gap:8px"><h2 class="sp">Tâches</h2>${filterButton('tasks')}<button class="btn sm" data-a="newtask">${ic('plus')}Nouvelle</button></div>${filterSummary('tasks')}<div class="sec">Planifiées (${plan.length})</div>${plan.map(row).join('') || emptyCard(S.tasks.length ? 'Aucune tâche pour ce filtre.' : 'Aucune tâche.')}<div class="sec">Ouvertes, sans date (${open.length})</div>${open.map(row).join('') || emptyCard('Aucune tâche ouverte.')}`;
   } else if (S.tab === 'kids') {
-    a.innerHTML = `<h2>Enfants</h2>` + S.kids.map((k) => { const c = PAL[k.palette % PAL.length]; return `<div class="hero" style="margin-top:14px;--c1:${c[0]};--c2:${c[1]};background:${c[0]}"><div class="row">${heroAvatar(k, 48)}<div class="sp"><b style="font-size:18px">${esc(k.name)}</b>${k.age ? ' · ' + k.age + ' ans' : ''}<br><small>Niveau ${k.level} · ${k.xp} XP · série ${k.streak} j · ${k.badges} badge${k.badges > 1 ? 's' : ''}</small></div><button class="eyebtn" data-a="viewas" data-id="${k.id}" aria-label="Voir comme ${esc(k.name)}" title="Voir comme ${esc(k.name)}">${ic('eye')}</button></div>
+    a.innerHTML = `<h2>Enfants</h2>` + S.kids.map((k) => { const c = PAL[k.palette % PAL.length]; return `<div class="kidcard"><div class="hero" style="margin-top:14px;--c1:${c[0]};--c2:${c[1]};background:${c[0]}"><div class="row">${heroAvatar(k, 48)}<div class="sp"><b style="font-size:18px">${esc(k.name)}</b>${k.age ? ' · ' + k.age + ' ans' : ''}<br><small>Niveau ${k.level} · ${k.xp} XP · série ${k.streak} j · ${k.badges} badge${k.badges > 1 ? 's' : ''}</small></div><button class="eyebtn" data-a="viewas" data-id="${k.id}" aria-label="Voir comme ${esc(k.name)}" title="Voir comme ${esc(k.name)}">${ic('eye')}</button></div>
       <div class="row" style="margin-top:14px"><div class="big sp">${k.points}<small style="font-size:14px;font-weight:500"> pts</small></div><button class="btn sm" style="background:#ffffff2e" data-a="adjsheet" data-id="${k.id}">Ajuster</button></div></div>
-      <div class="row" style="margin-top:8px"><button class="btn ghost sm sp" data-a="hist" data-id="${k.id}">Historique</button><button class="btn ghost sm sp" data-a="stats" data-id="${k.id}">Stats</button><button class="btn ghost sm sp" data-a="badgesheet" data-id="${k.id}">Badge</button><button class="btn ghost sm sp" data-a="kudossheet" data-id="${k.id}">Bravo</button></div>`; }).join('');
+      <div class="row" style="margin-top:8px"><button class="btn ghost sm sp" data-a="hist" data-id="${k.id}">Historique</button><button class="btn ghost sm sp" data-a="stats" data-id="${k.id}">Stats</button><button class="btn ghost sm sp" data-a="badgesheet" data-id="${k.id}">Badge</button><button class="btn ghost sm sp" data-a="kudossheet" data-id="${k.id}">Bravo</button></div></div>`; }).join('');
   } else if (S.tab === 'set') {
     a.innerHTML = `<h2>Réglages</h2><div class="sec">Enfants</div><div class="card" style="padding:0 14px">${S.kids.map((k) => `<div class="line">${avatar(k, 38)}<div class="sp"><b>${esc(k.name)}</b><div class="mini">${k.age ? k.age + ' ans · ' : ''}${k.points} pts</div></div><button class="btn ghost sm" data-a="managekid" data-id="${k.id}">Gérer</button></div>`).join('')}<div class="line" data-a="newkid" style="color:var(--acc);font-weight:600">${ic('plus')}Ajouter un enfant</div></div>
     <div class="sec">Application</div>${installCard()}<div class="sec">Notifications</div><div class="card" style="padding:0 14px">${pushLine()}
@@ -455,8 +468,8 @@ function kidShop() {
   const mine = S.purchases.slice(0, 5);
   return head + rewards + (mine.length ? `<div class="sec">Mes demandes</div><div class="card" style="padding:0 14px">${mine.map(purchaseRow).join('')}</div>` : '');
 }
-const purchasesSection = () => `<div class="sec">Demandes d'achat (${S.pending.length})</div>` + (S.pending.map((p) => `<div class="task"><div class="ic">${esc(p.icon)}</div><div class="sp"><b>${esc(p.title)}</b><small>${kidBadge(p.kidId)} ${p.price} pts réservés</small></div></div>
-  <div class="row" style="margin-top:8px"><button class="btn ko sp" data-a="refusebuy" data-id="${p.id}">Refuser</button><button class="btn ok sp" data-a="givebuy" data-id="${p.id}">Remis</button></div>`).join('') || emptyCard('Aucune demande.'));
+const purchasesSection = () => `<div class="sec">Demandes d'achat (${S.pending.length})</div>` + (S.pending.map((p) => `<div class="pair"><div class="task"><div class="ic">${esc(p.icon)}</div><div class="sp"><b>${esc(p.title)}</b><small>${kidBadge(p.kidId)} ${p.price} pts réservés</small></div></div>
+  <div class="row" style="margin-top:8px"><button class="btn ko sp" data-a="refusebuy" data-id="${p.id}">Refuser</button><button class="btn ok sp" data-a="givebuy" data-id="${p.id}">Remis</button></div></div>`).join('') || emptyCard('Aucune demande.'));
 // Magasin vu par le parent : une seule liste (une récompense identique pour plusieurs enfants n'apparaît qu'une fois),
 // classée par fréquence puis par prix, avec un filtre par enfant.
 const SHOP_GROUPS = [['day', 'Chaque jour'], ['week', 'Chaque semaine'], ['month', 'Chaque mois'], ['none', 'Sans limite']];
@@ -824,6 +837,7 @@ const A = {
   async latesend(d) { S.settings = await api('settings', 'PUT', { lateSend: d.v }); toast('Envoi tardif mis à jour'); },
   async notifdigest(d) { S.settings = await api('settings', 'PUT', { notif: { digest: d.v || null } }); },
   sound() { try { localStorage.setItem('tribu_sound', soundOn() ? '0' : '1'); } catch { /* stockage indisponible */ } beep(); },
+  togglelate() { S.lateOpen = !S.lateOpen; },
   viewas(d) { S.viewAs = Number(d.id); S.view = 'kid'; S.tab = 'home'; S.me = null; S.missions = { today: [], late: [], open: [], upcoming: [] }; S.sheet = null; },
   exitview() { S.viewAs = null; S.view = 'parent'; S.tab = 'kids'; S.me = null; S.sheet = null; },
   async kidcolor(d) { await api(`kids/${S.F.id}`, 'PATCH', { palette: Number(d.v) }); },
@@ -1016,6 +1030,30 @@ document.addEventListener('click', async (e) => {
   }
   render();
 });
+
+// ---------- Actualisation automatique : points, validations, refus et bravos arrivent sans recharger ----------
+// Toutes les 10 s (15 s côté parent), un petit signal est interrogé ; s'il a changé, les données sont rechargées.
+let pulseBusy = false;
+async function pulseTick() {
+  if (pulseBusy || document.hidden || S.sheet || S.offline) return;
+  const kid = S.view === 'kid' && S.me, parent = S.view === 'parent';
+  if (!kid && !parent) return;
+  pulseBusy = true;
+  try {
+    const res = await fetch(kid ? 'api/me/pulse' : 'api/pulse', { headers: S.viewAs ? { 'X-View-As': String(S.viewAs) } : {}, cache: 'no-store' });
+    if (!res.ok) return;
+    const { v } = await res.json();
+    if (v === S.pulse) return;
+    const before = kid ? S.me.points : 0;
+    S.pulse = v; // le premier relevé recharge aussi : il rattrape ce qui a changé depuis l'ouverture de l'écran
+    await loadData();
+    if (kid && S.me.points > before && !S.viewAs) toast(`+${S.me.points - before} points !`);
+    if (!S.sheet || kid) render();
+  } catch { /* réseau indisponible : on réessaie au prochain passage */ } finally { pulseBusy = false; }
+}
+setInterval(() => { pulseTick(); }, 10000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) pulseTick(); });
+window.addEventListener('focus', () => { pulseTick(); });
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { /* hors ligne indisponible : sans importance */ });
 refresh().catch((e) => { $('#app').innerHTML = `<p class="mini" style="padding:24px">Impossible de joindre le serveur : ${esc(e.message)}</p>`; });
