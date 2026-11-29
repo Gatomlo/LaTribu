@@ -187,18 +187,22 @@ function stepList(o, can) {
   const box = (x) => (done && each && !x.approved ? `<span class="sbox lost" aria-hidden="true">${ic('x')}</span>` : `<span class="sbox ${x.checked ? 'on' : ''}" aria-hidden="true">${x.checked ? ic('check') : ''}</span>`);
   return `<div style="margin-top:6px">${o.steps.map((x) => `<button class="sstep ${x.checked ? 'ck' : ''}" ${can ? `data-a="step" data-id="${o.id}" data-step="${x.id}" data-on="${x.checked ? 0 : 1}"` : 'disabled'}>${box(x)}<span class="sp">${esc(x.label)}</span>${each ? `<b>+${x.points}</b>` : ''}</button>`).join('')}<div class="mini">${n}/${o.steps.length}${each && !done ? ' · non faites : 0 pt' : ''}${each && o.stepsBonus ? ` · bonus +${o.stepsBonus} si tout est fait` : ''}</div>${can && each && n > 0 && n < o.steps.length ? '<div class="mini send-hint">Quand tu as fini, appuie sur la grande case ✓ pour envoyer.</div>' : ''}${can && n === o.steps.length ? '<div class="mini send-hint">Tout est coché : appuie sur la grande case ✓ pour envoyer.</div>' : ''}</div>`;
 }
-// Validation parent : en mode « points par sous-tâche », chaque sous-tâche cochée se valide ou non (décochée = perdue).
-const desel = (S.desel = {});
+// Validation parent : en mode « points par sous-tâche », le parent décide de chaque sous-tâche : il peut écarter une case cochée
+// à tort (desel) et ajouter une sous-tâche faite mais oubliée par l'enfant (added).
+const desel = (S.desel = {}), added = (S.added = {});
+const stepOn = (o, x) => (x.checked ? !(desel[o.id] || []).includes(x.id) : (added[o.id] || []).includes(x.id));
 const reviewPts = (o) => {
   if (o.stepsMode !== 'each') return o.points;
-  const ok = o.steps.filter((x) => x.checked && !(desel[o.id] || []).includes(x.id));
+  const ok = o.steps.filter((x) => stepOn(o, x));
   return ok.reduce((n, x) => n + x.points, 0) + (ok.length === o.steps.length ? o.stepsBonus || 0 : 0);
 };
 function reviewSteps(o) {
   if (o.stepsMode !== 'each') return stepList(o, false);
   return `<div style="margin-top:6px">${o.steps.map((x) => {
-    const on = x.checked && !(desel[o.id] || []).includes(x.id);
-    return `<button class="sstep" ${x.checked ? `data-a="rvstep" data-id="${o.id}" data-step="${x.id}"` : 'disabled'} style="${on ? '' : 'opacity:.6'}"><span class="sbox ${on ? 'on' : 'lost'}" aria-hidden="true">${ic(on ? 'check' : 'x')}</span><span class="sp">${esc(x.label)}${x.checked ? '' : ' (non faite)'}</span><b>+${x.points}</b></button>`;
+    const on = stepOn(o, x), forgot = !x.checked;
+    const box = on ? `<span class="sbox on" aria-hidden="true">${ic('check')}</span>` : forgot ? '<span class="sbox add" aria-hidden="true"></span>' : `<span class="sbox lost" aria-hidden="true">${ic('x')}</span>`;
+    const note = forgot ? (on ? ' <span class="chip green">ajoutée</span>' : ' <span class="mini">(non cochée · touche pour valider)</span>') : '';
+    return `<button class="sstep" data-a="rvstep" data-id="${o.id}" data-step="${x.id}" style="${on || forgot ? '' : 'opacity:.6'}">${box}<span class="sp">${esc(x.label)}${note}</span><b>+${x.points}</b></button>`;
   }).join('')}</div>`;
 }
 // Mission de l'enfant : icône de la tâche en haut à gauche, grande case « fait » à droite, sous-tâches sur toute la largeur dessous.
@@ -892,9 +896,13 @@ const A = {
   async confirmdeltask() { await api(`tasks/${S.F.id}`, 'DELETE'); S.sheet = null; toast('Tâche supprimée'); },
 
   // validation (parent)
-  rvstep(d) { const id = Number(d.id), st = Number(d.step), l = (desel[id] = desel[id] || []), i = l.indexOf(st); if (i >= 0) l.splice(i, 1); else l.push(st); },
+  rvstep(d) { // case cochée par l'enfant : écartée / remise ; case oubliée : ajoutée / retirée
+    const id = Number(d.id), st = Number(d.step), o = S.review.find((x) => x.id === id), x = o && o.steps.find((y) => y.id === st);
+    const l = x && !x.checked ? (added[id] = added[id] || []) : (desel[id] = desel[id] || []), i = l.indexOf(st);
+    if (i >= 0) l.splice(i, 1); else l.push(st);
+  },
   async approve(d) {
-    const o = S.review.find((x) => x.id === Number(d.id)), body = o && o.stepsMode === 'each' ? { steps: o.steps.filter((x) => x.checked && !(desel[o.id] || []).includes(x.id)).map((x) => x.id) } : {};
+    const o = S.review.find((x) => x.id === Number(d.id)), body = o && o.stepsMode === 'each' ? { steps: o.steps.filter((x) => stepOn(o, x)).map((x) => x.id) } : {};
     const r = await api(`occurrences/${d.id}/approve`, 'POST', body); confetti(); beep(); toast(`+${r.earned} pts pour ${kidName(r.kidId)}${r.awarded.length ? ` · bonus de série +${r.awarded[0].points}` : ''}${r.goalBonus ? ` · objectif de la semaine +${r.goalBonus}` : ''}`); },
   refusesheet(d) { S.F = { id: Number(d.id) }; S.sheet = sheetRefuse; },
   async refuse() { await api(`occurrences/${S.F.id}/refuse`, 'POST', { note: val('f_note') }); S.sheet = null; toast('Renvoyé à l\'enfant'); },

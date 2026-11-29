@@ -358,3 +358,5 @@ input,textarea{border:1.5px solid rgba(24,18,48,.2)}
 .latewarn{margin:10px 0 0;padding:10px 12px;border-radius:14px;background:#FFE6E9;color:#7A1626;font-size:13.5px;font-weight:600;line-height:1.4}
 .task.mission.late{border-style:dashed;background:#FBFAFD}
 @media (min-width:900px){body[data-view=kid] #app>.latebox{grid-column:1/-1}.latebox .task{margin-top:12px}}
+
+.sbox.add{border-style:dashed;border-color:var(--acc)}

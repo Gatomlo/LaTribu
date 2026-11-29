@@ -209,7 +209,7 @@ test('sous-tâches avec points par sous-tâche : seules les validées rapportent
   tasks.toggleStep(kid, m.id, m.steps[0].id, true);
   tasks.toggleStep(kid, m.id, m.steps[1].id, true);
   tasks.declare(kid, m.id); // pas besoin de tout cocher
-  assert.throws(() => tasks.approve(m.id, [m.steps[2].id]), /Aucune/, 'une étape non cochée ne compte pas');
+  assert.throws(() => tasks.approve(m.id, []), /Aucune/, 'rien de validé : il faut refuser'); // la liste vide ne valide rien
   const before = points.summary(kid).points;
   const out = tasks.approve(m.id, [m.steps[1].id]); // le parent ne valide que B
   assert.equal(out.earned, 3);
@@ -317,4 +317,17 @@ test('envoi tardif : la mission d\'hier reste envoyable le lendemain ; relances 
   const evening = await push.tick({ date: today, minutes: 19 * 60 + 30 });
   assert.ok(evening.some((s) => s.title === 'Missions commencées' && s.to === `kid:${kid}`));
   tasks.setLateMode('noon');
+});
+
+test('validation : le parent peut valider une sous-tâche faite mais oubliée par l\'enfant', () => {
+  const { db } = require('../lib/db');
+  const kid = Number(db.prepare("INSERT INTO kids (name, age, pin_hash, palette, created_at) VALUES ('Oubli', 9, 'x', 0, 1)").run().lastInsertRowid);
+  const id = tasks.create({ title: 'Oubli', kind: 'open', kids: [kid], stepsMode: 'each', stepsBonus: 4, steps: [{ label: 'A', points: 5 }, { label: 'B', points: 5 }, { label: 'C', points: 5 }] });
+  const m = tasks.forKid(kid).today.find((o) => o.taskId === id);
+  tasks.toggleStep(kid, m.id, m.steps[0].id, true);
+  tasks.declare(kid, m.id); // l'enfant n'a coché que A
+  const r = tasks.approve(m.id, m.steps.map((s) => s.id)); // le parent ajoute B et C : tout est fait, bonus compris
+  assert.equal(r.earned, 15 + 4);
+  const done = tasks.forKid(kid).today.find((o) => o.id === m.id);
+  assert.deepEqual(done.steps.map((s) => s.approved), [true, true, true]);
 });
