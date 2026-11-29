@@ -225,8 +225,23 @@ function byMoment(list) {
     return items.length ? `<div class="sec" style="display:flex;gap:8px;align-items:center">${l}${k && k === cur ? '<span class="tag p">Maintenant</span>' : ''}</div>${items.map((o) => missionRow(o, true)).join('')}` : '';
   }).join('');
 }
+const HIST_TYPES = { task: 'Mission', goal: 'Objectif', streak: 'Série', kudos: 'Bravo', adjust: 'Ajustement', purchase: 'Achat', refund: 'Remboursement', accessory: 'Accessoire', cancel: 'Annulation' };
+const HIST_FILTERS = [['all', 'Tout', null], ['task', 'Missions', ['task', 'goal']], ['bonus', 'Bonus', ['streak', 'kudos', 'adjust']], ['shop', 'Achats', ['purchase', 'refund', 'accessory']], ['cancel', 'Annulations', ['cancel']]];
+const hhour = (ts) => new Date(ts).toLocaleTimeString('fr-BE', { hour: '2-digit', minute: '2-digit' });
+function histDetail(h) {
+  const d = h.detail, parent = S.view === 'parent';
+  let out = `<div class="mini">${HIST_TYPES[h.type] || 'Mouvement'} · ${dl(h.at)} à ${hhour(h.at)} · solde après : ${h.balance} pts${h.xp ? ` · ${h.xp > 0 ? '+' : ''}${h.xp} XP` : ''}</div>`;
+  if (d && d.steps) {
+    out += `<div class="mini" style="margin-top:6px">${esc(d.title)}${d.dueDate ? ' · pour le ' + esc(d.dueDate.split('-').reverse().slice(0, 2).join('/')) : ''}</div>`;
+    if (d.steps.length) out += d.steps.map((x) => `<div class="mini" style="display:flex;gap:6px;margin-top:3px"><span>${x.approved ? '✓' : '✗'}</span><span style="flex:1;${x.approved ? '' : 'text-decoration:line-through'}">${esc(x.label)}</span>${d.mode === 'each' ? `<span>+${x.points}</span>` : ''}</div>`).join('') + (d.bonus && d.steps.every((x) => x.approved) ? `<div class="mini" style="margin-top:3px">Bonus de la tâche : +${d.bonus}</div>` : '');
+  } else if (d && d.status) out += `<div class="mini" style="margin-top:6px">Demandé ${dl(d.at)}${d.decidedAt ? ' · décidé ' + dl(d.decidedAt) : ''}</div>`;
+  if (h.cancelled) out += '<div class="mini" style="margin-top:6px"><b>Cette ligne a été annulée.</b></div>';
+  if (parent && h.cancellable) out += `<button class="btn ghost" style="margin-top:10px" data-a="hcancel" data-id="${h.id}">Annuler cette ligne</button>`;
+  return out;
+}
 function histRow(h) {
-  return `<div class="line"><div class="sp"><b style="font-size:14px;font-weight:500">${esc(h.label)}</b><div class="mini">${dl(h.at)}</div></div><span class="pts ${h.delta < 0 ? 'neg' : ''}">${h.delta > 0 ? '+' : ''}${h.delta}</span></div>`;
+  const open = S.F && S.F.hopen === h.id, dim = h.cancelled || h.type === 'cancel';
+  return `<div class="line" style="display:block;${dim ? 'opacity:.6' : ''}"><div data-a="hexp" data-id="${h.id}" style="display:flex;gap:10px;align-items:center;cursor:pointer"><div class="sp"><b style="font-size:14px;font-weight:500;${h.cancelled ? 'text-decoration:line-through' : ''}">${esc(h.label)}</b><div class="mini">${dl(h.at)} · ${hhour(h.at)}${h.cancelled ? ' · Annulé' : ''}</div></div><span class="pts ${h.delta < 0 ? 'neg' : ''}">${h.delta > 0 ? '+' : ''}${h.delta}</span></div>${open ? `<div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--line)">${histDetail(h)}</div>` : ''}</div>`;
 }
 const kudosCard = () => (S.me.kudos && S.me.kudos.length ? `<div class="sec">Bravos reçus</div>${S.me.kudos.slice(0, 3).map((k) => `<div class="line"><div style="width:52px;flex:none">${stk(k.sticker)}</div><div class="sp"><b style="font-size:14px">${esc(k.label)}</b><div class="mini">${k.note ? esc(k.note) + ' · ' : ''}${dl(k.at)}</div></div>${k.points ? `<span class="pts">+${k.points}</span>` : ''}</div>`).join('')}` : '');
 // Envoi tardif : les missions d'hier non envoyées restent possibles jusqu'à midi (ou toute la journée).
@@ -408,15 +423,23 @@ function sheetAdjust() {
   <button class="btn full" style="margin-top:18px" data-a="saveadj">Appliquer</button>`;
 }
 function purchaseRow(p) {
-  return `<div class="line"><div style="font-size:24px">${esc(p.icon)}</div><div class="sp"><b style="font-size:14px;font-weight:500">${esc(p.title)}</b><div class="mini">${dl(p.at)} · ${p.price} pts</div></div><span class="tag ${p.status === 'req' ? 'o' : p.status === 'refused' ? 'p' : ''}">${{ req: 'En attente', given: 'Remis', refused: 'Refusé' }[p.status]}</span></div>`;
+  return `<div class="line"><div style="font-size:24px">${esc(p.icon)}</div><div class="sp"><b style="font-size:14px;font-weight:500">${esc(p.title)}</b><div class="mini">Demandé ${dl(p.at)} · ${hhour(p.at)} · ${p.price} pts${p.decidedAt && p.status !== 'req' ? ` · décidé ${dl(p.decidedAt)}` : ''}</div></div><span class="tag ${p.status === 'req' ? 'o' : p.status === 'refused' ? 'p' : ''}">${{ req: 'En attente', given: 'Remis', refused: 'Refusé' }[p.status]}</span></div>`;
 }
 function sheetHist() {
   const parent = S.view === 'parent', name = parent ? esc(kidName(S.F.id)) : esc(S.me.name);
-  const pts = parent ? S.F.hist : S.hist, buys = parent ? S.F.purch : S.purchases;
+  const all = parent ? S.F.hist : S.hist, buys = parent ? S.F.purch : S.purchases;
+  const f = HIST_FILTERS.find((x) => x[0] === (S.F.hf || 'all')), live = all.filter((h) => !h.cancelled && h.type !== 'cancel');
+  const pts = f[2] ? all.filter((h) => f[2].includes(h.type)) : all;
+  const gain = live.reduce((n, h) => n + (h.delta > 0 ? h.delta : 0), 0), spent = live.reduce((n, h) => n + (h.delta < 0 ? -h.delta : 0), 0);
+  const chips = `<div class="opts" style="margin-top:10px">${HIST_FILTERS.map(([k, l]) => `<button class="${(S.F.hf || 'all') === k ? 'on' : ''}" data-a="hfilter" data-v="${k}">${l}</button>`).join('')}</div>`;
   const body = S.F.hs === 'rew'
     ? (buys.map(purchaseRow).join('') || '<p class="mini" style="padding:16px 0">Aucune récompense demandée.</p>')
-    : (pts.map(histRow).join('') || '<p class="mini" style="padding:16px 0">Aucun mouvement pour l\'instant.</p>');
+    : `<div class="mini" style="margin:10px 0 2px">Gagnés : <b>+${gain}</b> · Dépensés : <b>${spent}</b> (sur les ${all.length} dernières lignes)</div>${chips}` + (pts.map(histRow).join('') || '<p class="mini" style="padding:16px 0">Aucun mouvement.</p>');
   return `<h2>Historique · ${name}</h2><div class="seg"><button class="${S.F.hs === 'rew' ? '' : 'on'}" data-a="hseg" data-v="pts">Points</button><button class="${S.F.hs === 'rew' ? 'on' : ''}" data-a="hseg" data-v="rew">Récompenses</button></div><div style="margin-top:6px">${body}</div>`;
+}
+function sheetHistCancel() {
+  const h = S.F.hist.find((x) => x.id === S.F.cid);
+  return sheetConfirm('Annuler cette ligne ?', `« ${esc(h.label)} » (${h.delta > 0 ? '+' : ''}${h.delta} pts${h.xp ? `, ${h.xp > 0 ? '+' : ''}${h.xp} XP` : ''}) sera compensée par une écriture inverse.${h.type === 'task' ? ' La mission repasse « à valider » pour être décidée à nouveau.' : ''} Refusé si le solde de l'enfant devenait négatif.`, 'hcancelok', 'Annuler la ligne');
 }
 
 // ---------- Magasin ----------
@@ -916,6 +939,15 @@ const A = {
     S.sheet = sheetHist;
   },
   hseg(d) { S.F.hs = d.v; },
+  hfilter(d) { S.F.hf = d.v; },
+  hexp(d) { S.F.hopen = S.F.hopen === Number(d.id) ? null : Number(d.id); },
+  hcancel(d) { S.F.cid = Number(d.id); S.sheet = sheetHistCancel; },
+  async hcancelok() {
+    const id = S.F.id;
+    try { await api(`kids/${id}/history/${S.F.cid}/cancel`, 'POST'); toast('Ligne annulée'); } catch (e) { toast(e.message || 'Impossible'); }
+    S.F = { id, hs: 'pts', hist: await api(`kids/${id}/history`), purch: await api(`kids/${id}/purchases`) };
+    S.sheet = sheetHist;
+  },
 
   // photo, stats, modèles, gestion d'un enfant
   viewphoto(d) { S.F = { id: Number(d.id) }; S.sheet = sheetPhoto; },

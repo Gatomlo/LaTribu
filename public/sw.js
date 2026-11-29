@@ -2,7 +2,7 @@
 // notifications push. Portée = dossier de l'app (/latribu/ dans la passerelle). L'API n'est jamais
 // mise en cache : les données viennent toujours du serveur.
 // Changer VERSION quand la liste des fichiers change.
-const VERSION = 'latribu-v7';
+const VERSION = 'latribu-v8';
 const FILES = ['./', 'style.css', 'app.js', 'art.js', 'fonts/inter.woff2', 'fonts/space-grotesk.woff2', 'manifest.json', 'icon.svg', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png', 'favicon-32.png', 'badge-96.png',
   'notif-reminder.png', 'notif-ok.png', 'notif-reward.png', 'notif-review.png', 'notif-alert.png'];
 

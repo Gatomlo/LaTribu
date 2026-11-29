@@ -101,6 +101,17 @@ test('cycle complet : création, déclaration, validation, points, niveau', asyn
   assert.equal((await parent(`kids/${ka}/history`)).data.length, 3);
   assert.equal((await b('kids')).status, 403);
 
+  // annulation de la validation : points repris, mission à nouveau « à valider »
+  const hp = (await parent(`kids/${ka}/history`)).data;
+  const taskLine = hp.find((x) => x.type === 'task');
+  assert.equal(taskLine.detail.title.length > 0, true);
+  assert.equal((await parent(`kids/${ka}/history/${taskLine.id}/cancel`, 'POST')).status, 409, 'solde actuel 7 < 250');
+  await parent(`kids/${ka}/adjust`, 'POST', { delta: 300, label: 'Remise à niveau' });
+  const rc = await parent(`kids/${ka}/history/${taskLine.id}/cancel`, 'POST');
+  assert.equal(rc.status, 200);
+  assert.equal(rc.data.points, 57);
+  assert.equal((await parent(`occurrences/${occA}/approve`, 'POST', {})).status, 200, 'revalidable après annulation');
+
   // modification : points changés, occurrence du jour régénérée
   assert.equal((await parent(`tasks/${t.data.id}`, 'PUT', { title: 'Grand ménage', points: 40, kids: [kb], repeat: 'daily' })).status, 200);
   assert.equal((await b('me/missions')).data.today[0].points, 40);
