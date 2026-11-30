@@ -33,6 +33,8 @@ Mission côté enfant (`missionRow`) : icône de la tâche en haut à gauche, gr
 
 **Mission « pour tous »** (migration 17, `tasks.claim_mode` = `one` | `all`) : pour une tâche non attribuée, le parent choisit « Un seul enfant » (premier arrivé, défaut) ou « Tous, ensemble » (formulaire, « Qui peut la prendre ? »). En `all`, « Participer » crée une occurrence **à son nom** (mêmes points) et la mission libre reste disponible pour les autres ; masquée pour qui l'a déjà (`hasTaken` : même échéance, ou en cours / déjà faite sur la période de renouvellement pour une tâche ouverte) ; l'enfant voit « Mylo y travaille déjà : rejoins-le ! » (`missions.open[].takenBy`) ; « Rendre » / « Libérer » supprime la copie de l'enfant.
 
+**Bonus d'équipe** (migration 18, `tasks.team_bonus`, table `team_awards`) : option d'une mission « pour tous » (champ « Bonus d'équipe », 0 = aucun). Quand **chaque enfant de la famille** (au moins 2) a une validation pour la même échéance (jour ; semaine si ouverte renouvelée chaque semaine ; une fois si ouverte non renouvelée), tous reçoivent le bonus, une seule fois (`tasks.teamBonus`, appelé par `approve`, `ref_type` team, annulable dans l'historique) ; `approve` renvoie `team` et `push.onApproved` prévient chaque enfant.
+
 ## Fichiers clés
 - `server.js` — app Express exportée (statique, `/api`, page avec `<base>` = `{{ROOT}}`).
 - `lib/db.js` — SQLite `data/latribu.db` (`LATRIBU_DATA_DIR`), migrations par `PRAGMA user_version` : ne jamais modifier une migration déployée, en ajouter une.

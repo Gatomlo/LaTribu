@@ -391,7 +391,7 @@ function sheetTask() {
   ${each ? `<label>Points gagnés</label><div class="mini">Total possible : <b>${(F.steps || []).reduce((n, x) => n + (Number(x.points) || 0), 0) + (Number(F.stepsBonus) || 0)}</b> (somme des sous-tâches + bonus)</div>` : `<label>Points gagnés (valeur libre)</label><input id="f_pts" class="ptsin" type="number" inputmode="numeric" value="${esc(F.points)}" placeholder="0">`}
   ${F.id ? '' : `<label>Quand ?</label>${chips('fset', 'kind', [['plan', 'Planifiée'], ['open', 'Ouverte']], (v) => F.kind === v)}`}
   <label>Pour qui ?</label><div class="opts">${ks.map((k) => `<button class="${F.kids.includes(k.id) ? 'on' : ''}" data-a="ftoggle" data-f="kids" data-v="${k.id}">${esc(k.name)}</button>`).join('')}<button class="${F.kids.length ? '' : 'on'}" data-a="fnone">Non attribuée</button></div>
-  ${F.kids.length ? '' : `<label>Qui peut la prendre ?</label>${chips('fset', 'claimMode', [['one', 'Un seul enfant'], ['all', 'Tous, ensemble']], (v) => (F.claimMode || 'one') === v)}<p class="mini" style="margin-top:6px">${F.claimMode === 'all' ? 'Chaque enfant peut la prendre et la fait de son côté, avec les mêmes points : idéal pour collaborer. Les enfants voient qui y travaille déjà.' : 'Le premier qui la prend la garde, les autres ne peuvent plus la prendre.'}</p>`}
+  ${F.kids.length ? '' : `<label>Qui peut la prendre ?</label>${chips('fset', 'claimMode', [['one', 'Un seul enfant'], ['all', 'Tous, ensemble']], (v) => (F.claimMode || 'one') === v)}<p class="mini" style="margin-top:6px">${F.claimMode === 'all' ? 'Chaque enfant peut la prendre et la fait de son côté, avec les mêmes points : idéal pour collaborer. Les enfants voient qui y travaille déjà.' : 'Le premier qui la prend la garde, les autres ne peuvent plus la prendre.'}</p>${F.claimMode === 'all' ? `<label>Bonus d'équipe (facultatif)</label><input id="f_tbonus" class="ptsin" type="number" inputmode="numeric" min="0" value="${esc(F.teamBonus || '')}" placeholder="0"><p class="mini" style="margin-top:6px">Points en plus pour chaque enfant quand tous les enfants l'ont faite et validée pour la même échéance.</p>` : ''}`}
   ${open ? '' : `<label>Répétition</label>${chips('fset', 'repeat', REPEATS, (v) => F.repeat === v)}
   ${F.repeat === 'days' ? `<div class="opts" style="margin-top:8px">${DAYS.map((d, i) => `<button class="${F.days.includes(i + 1) ? 'on' : ''}" data-a="ftoggle" data-f="days" data-v="${i + 1}">${d}</button>`).join('')}</div>` : ''}
   ${F.repeat === 'weekly' ? `<div style="margin-top:8px">${chips('fset', 'weekday', DAYS.map((d, i) => [i + 1, d]), (v) => F.days[0] === Number(v))}</div>` : ''}
@@ -808,6 +808,7 @@ function readInputs() {
   if (g('f_date')) F.date = g('f_date').value;
   if (g('f_rt')) F.remindAt = g('f_rt').value;
   if (g('f_sbonus')) F.stepsBonus = g('f_sbonus').value;
+  if (g('f_tbonus')) F.teamBonus = g('f_tbonus').value;
   if (g('f_phint')) F.photoHint = g('f_phint').value;
   if (g('f_pnote')) F.note = g('f_pnote').value;
   if (g('f_gc')) F.goalCount = g('f_gc').value;
@@ -826,8 +827,8 @@ function readInputs() {
   if (g('f_stock')) F.stock = g('f_stock').value;
 }
 const val = (id) => (document.getElementById(id) || {}).value || '';
-const blankTask = () => ({ title: '', description: '', icon: '✨', points: '', kind: 'plan', kids: S.kids.length ? [S.kids[0].id] : [], repeat: 'daily', days: [1, 3, 5], monthDay: 1, date: '', moment: 'soir', remindAt: '', photoRequired: false, photoHint: '', steps: [], stepsMode: 'all', stepsBonus: '', reopen: '', goalCount: '', goalBonus: '', claimMode: 'one' });
-const taskBody = (F) => ({ title: F.title, description: F.description, icon: F.icon, points: Number(F.points), kind: F.kind, kids: F.kids, repeat: F.repeat, days: F.days, monthDay: Number(F.monthDay), date: F.date, moment: F.moment || null, remindAt: F.remindAt || null, photoRequired: !!F.photoRequired, photoHint: F.photoRequired ? F.photoHint || '' : '', steps: (F.steps || []).filter((x) => x.label.trim()).map((x) => ({ id: x.id, label: x.label, points: Number(x.points) || 0 })), stepsMode: (F.steps || []).some((x) => x.label.trim()) ? F.stepsMode : 'all', stepsBonus: Number(F.stepsBonus) || 0, claimMode: F.claimMode === 'all' ? 'all' : 'one', reopen: F.kind === 'open' ? F.reopen || null : null, goalCount: Number(F.goalCount) || 0, goalBonus: Number(F.goalBonus) || 0 });
+const blankTask = () => ({ title: '', description: '', icon: '✨', points: '', kind: 'plan', kids: S.kids.length ? [S.kids[0].id] : [], repeat: 'daily', days: [1, 3, 5], monthDay: 1, date: '', moment: 'soir', remindAt: '', photoRequired: false, photoHint: '', steps: [], stepsMode: 'all', stepsBonus: '', reopen: '', goalCount: '', goalBonus: '', claimMode: 'one', teamBonus: '' });
+const taskBody = (F) => ({ title: F.title, description: F.description, icon: F.icon, points: Number(F.points), kind: F.kind, kids: F.kids, repeat: F.repeat, days: F.days, monthDay: Number(F.monthDay), date: F.date, moment: F.moment || null, remindAt: F.remindAt || null, photoRequired: !!F.photoRequired, photoHint: F.photoRequired ? F.photoHint || '' : '', steps: (F.steps || []).filter((x) => x.label.trim()).map((x) => ({ id: x.id, label: x.label, points: Number(x.points) || 0 })), stepsMode: (F.steps || []).some((x) => x.label.trim()) ? F.stepsMode : 'all', stepsBonus: Number(F.stepsBonus) || 0, claimMode: F.claimMode === 'all' ? 'all' : 'one', teamBonus: F.claimMode === 'all' ? Number(F.teamBonus) || 0 : 0, reopen: F.kind === 'open' ? F.reopen || null : null, goalCount: Number(F.goalCount) || 0, goalBonus: Number(F.goalBonus) || 0 });
 
 // ---------- Actions ----------
 const A = {
@@ -909,7 +910,7 @@ const A = {
   newtask() { S.F = blankTask(); S.sheet = sheetTask; },
   edittask(d) {
     const t = S.tasks.find((x) => x.id === Number(d.id));
-    S.F = { id: t.id, title: t.title, description: t.description, icon: t.icon, points: t.points, kind: t.kind, kids: t.kids.slice(), repeat: t.repeat || 'daily', days: t.days ? t.days.slice() : [1, 3, 5], monthDay: t.monthDay || 1, date: t.date || '', moment: t.moment || '', remindAt: t.remindAt || '', photoRequired: t.photoRequired, photoHint: t.photoHint || '', steps: (t.steps || []).map((x) => ({ ...x })), stepsMode: t.stepsMode || 'all', stepsBonus: t.stepsBonus || '', reopen: t.reopen || '', goalCount: t.goalCount || '', goalBonus: t.goalBonus || '', claimMode: t.claimMode || 'one' };
+    S.F = { id: t.id, title: t.title, description: t.description, icon: t.icon, points: t.points, kind: t.kind, kids: t.kids.slice(), repeat: t.repeat || 'daily', days: t.days ? t.days.slice() : [1, 3, 5], monthDay: t.monthDay || 1, date: t.date || '', moment: t.moment || '', remindAt: t.remindAt || '', photoRequired: t.photoRequired, photoHint: t.photoHint || '', steps: (t.steps || []).map((x) => ({ ...x })), stepsMode: t.stepsMode || 'all', stepsBonus: t.stepsBonus || '', reopen: t.reopen || '', goalCount: t.goalCount || '', goalBonus: t.goalBonus || '', claimMode: t.claimMode || 'one', teamBonus: t.teamBonus || '' };
     S.sheet = sheetTask;
   },
   async savetask() {

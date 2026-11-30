@@ -395,3 +395,31 @@ test('mission non attribuée « pour tous » : chacun a sa copie, le parent voit
   assert.ok(await find(a));
   assert.equal((await parent('claimed')).data.filter((x) => x.title === 'Ranger le garage').length, 1);
 });
+
+test('bonus d\'équipe : versé une fois, quand tous les enfants ont validé', async () => {
+  const parent = client(), a = client(), b = client();
+  await parent('login', 'POST', { email: 'p@x.be', password: 'motdepasse1' });
+  const all = (await parent('kids')).data;
+  // les autres enfants des tests précédents sont retirés pour ne garder que deux participants
+  for (const k of all) await parent(`kids/${k.id}`, 'DELETE');
+  const ka = (await parent('kids', 'POST', { name: 'Eq A', pin: '1111' })).data.id;
+  const kb = (await parent('kids', 'POST', { name: 'Eq B', pin: '2222' })).data.id;
+  await a(`kids/${ka}/login`, 'POST', { pin: '1111' });
+  await b(`kids/${kb}/login`, 'POST', { pin: '2222' });
+  await parent('tasks', 'POST', { title: 'Grand rangement', points: 10, kind: 'open', kids: [], claimMode: 'all', teamBonus: 15 });
+  const find = async (c) => (await c('me/missions')).data.open.find((o) => o.title === 'Grand rangement');
+  await a(`occurrences/${(await find(a)).id}/claim`, 'POST', {});
+  await b(`occurrences/${(await find(b)).id}/claim`, 'POST', {});
+  const mine = async (c) => (await c('me/missions')).data.today.find((o) => o.title === 'Grand rangement').id;
+  const ia = await mine(a), ib = await mine(b);
+  await a(`occurrences/${ia}/done`, 'POST', {});
+  await b(`occurrences/${ib}/done`, 'POST', {});
+  const r1 = await parent(`occurrences/${ia}/approve`, 'POST', {});
+  assert.equal(r1.data.team, null, 'pas encore : l\'autre n\'est pas validé');
+  assert.equal((await a('me')).data.points, 10);
+  const r2 = await parent(`occurrences/${ib}/approve`, 'POST', {});
+  assert.equal(r2.data.team.points, 15);
+  assert.equal((await a('me')).data.points, 25);
+  assert.equal((await b('me')).data.points, 25);
+  assert.ok((await parent(`kids/${ka}/history`)).data.some((h) => h.type === 'team' && h.delta === 15));
+}); 
