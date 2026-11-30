@@ -31,6 +31,8 @@ Mission côté enfant (`missionRow`) : icône de la tâche en haut à gauche, gr
 
 **Libérer une mission non attribuée** : tant qu'elle est « à faire » ou refusée (pas envoyée), l'enfant qui l'a prise peut la rendre (« Rendre la mission », `POST /api/occurrences/:id/release`) et un parent peut la libérer (`POST /api/occurrences/:id/free`) ; `tasks.release` remet `kid_id` à NULL, efface les cases cochées. Le parent voit qui l'a prise dans Tâches > « Missions prises, pas encore envoyées » (`GET /api/claimed`, `S.claimed`). Réservé aux tâches sans enfant attribué ; refusé (409) une fois envoyée.
 
+**Mission « pour tous »** (migration 17, `tasks.claim_mode` = `one` | `all`) : pour une tâche non attribuée, le parent choisit « Un seul enfant » (premier arrivé, défaut) ou « Tous, ensemble » (formulaire, « Qui peut la prendre ? »). En `all`, « Participer » crée une occurrence **à son nom** (mêmes points) et la mission libre reste disponible pour les autres ; masquée pour qui l'a déjà (`hasTaken` : même échéance, ou en cours / déjà faite sur la période de renouvellement pour une tâche ouverte) ; l'enfant voit « Mylo y travaille déjà : rejoins-le ! » (`missions.open[].takenBy`) ; « Rendre » / « Libérer » supprime la copie de l'enfant.
+
 ## Fichiers clés
 - `server.js` — app Express exportée (statique, `/api`, page avec `<base>` = `{{ROOT}}`).
 - `lib/db.js` — SQLite `data/latribu.db` (`LATRIBU_DATA_DIR`), migrations par `PRAGMA user_version` : ne jamais modifier une migration déployée, en ajouter une.

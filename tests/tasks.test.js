@@ -368,3 +368,30 @@ test('mission non attribuée : prise, visible par le parent, rendue ou libérée
   await a(`occurrences/${id}/done`, 'POST', {});
   assert.equal((await parent(`occurrences/${id}/free`, 'POST', {})).status, 409);
 });
+
+test('mission non attribuée « pour tous » : chacun a sa copie, le parent voit tout le monde', async () => {
+  const parent = client(), a = client(), b = client();
+  await parent('login', 'POST', { email: 'p@x.be', password: 'motdepasse1' });
+  const ka = (await parent('kids', 'POST', { name: 'All A', pin: '1111' })).data.id;
+  const kb = (await parent('kids', 'POST', { name: 'All B', pin: '2222' })).data.id;
+  await a(`kids/${ka}/login`, 'POST', { pin: '1111' });
+  await b(`kids/${kb}/login`, 'POST', { pin: '2222' });
+  const t = await parent('tasks', 'POST', { title: 'Ranger le garage', points: 20, kind: 'open', kids: [], claimMode: 'all' });
+  assert.equal(t.status, 201);
+  const find = async (c) => (await c('me/missions')).data.open.find((o) => o.title === 'Ranger le garage');
+  const id = (await find(a)).id;
+  assert.equal((await a(`occurrences/${id}/claim`, 'POST', {})).status, 200);
+  assert.equal(await find(a), undefined, 'masquée pour qui l\'a prise');
+  const forB = await find(b);
+  assert.ok(forB, 'toujours disponible pour l\'autre');
+  assert.deepEqual(forB.takenBy, ['All A']);
+  assert.equal((await b(`occurrences/${forB.id}/claim`, 'POST', {})).status, 200);
+  assert.equal((await a(`occurrences/${id}/claim`, 'POST', {})).status, 409);
+  const mine = (await a('me/missions')).data.today.find((o) => o.title === 'Ranger le garage');
+  assert.equal(mine.points, 20);
+  assert.equal((await parent('claimed')).data.filter((x) => x.title === 'Ranger le garage').length, 2);
+  // rendre = supprimer sa copie, la mission reste pour l'autre et redevient disponible pour soi
+  assert.equal((await a(`occurrences/${mine.id}/release`, 'POST', {})).status, 200);
+  assert.ok(await find(a));
+  assert.equal((await parent('claimed')).data.filter((x) => x.title === 'Ranger le garage').length, 1);
+});
