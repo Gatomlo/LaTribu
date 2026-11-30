@@ -29,6 +29,8 @@ Mission côté enfant (`missionRow`) : icône de la tâche en haut à gauche, gr
 
 **Historique détaillé et annulation** (migration 16, `lib/history.js`) : `GET /api/kids/:id/history` et `/api/me/history` renvoient chaque ligne avec type, heure, solde après la ligne, annulée / annulable et détail (mission : sous-tâches ✓/✗ ; achat : dates). Interface : totaux gagnés/dépensés, filtres (Tout / Missions / Bonus / Achats / Annulations), toucher une ligne la déplie (`hexp`). Parent : « Annuler cette ligne » (`POST /api/kids/:id/history/:mid/cancel`) = **écriture inverse** (points et XP, `ref_type` cancel) liée par `movement_cancels`, jamais d'UPDATE du registre ; refusé (409) si déjà annulée, si le solde deviendrait négatif, ou pour achats/remboursements/accessoires/annulations ; une mission validée annulée repasse « à valider » (étapes décochées côté parent) et `kids.level_seen` est ramené au niveau actuel.
 
+**Libérer une mission non attribuée** : tant qu'elle est « à faire » ou refusée (pas envoyée), l'enfant qui l'a prise peut la rendre (« Rendre la mission », `POST /api/occurrences/:id/release`) et un parent peut la libérer (`POST /api/occurrences/:id/free`) ; `tasks.release` remet `kid_id` à NULL, efface les cases cochées. Le parent voit qui l'a prise dans Tâches > « Missions prises, pas encore envoyées » (`GET /api/claimed`, `S.claimed`). Réservé aux tâches sans enfant attribué ; refusé (409) une fois envoyée.
+
 ## Fichiers clés
 - `server.js` — app Express exportée (statique, `/api`, page avec `<base>` = `{{ROOT}}`).
 - `lib/db.js` — SQLite `data/latribu.db` (`LATRIBU_DATA_DIR`), migrations par `PRAGMA user_version` : ne jamais modifier une migration déployée, en ajouter une.

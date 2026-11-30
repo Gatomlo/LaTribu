@@ -342,3 +342,29 @@ test('validation : le parent peut valider une sous-tâche faite mais oubliée pa
   const done = tasks.forKid(kid).today.find((o) => o.id === m.id);
   assert.deepEqual(done.steps.map((s) => s.approved), [true, true, true]);
 });
+
+test('mission non attribuée : prise, visible par le parent, rendue ou libérée', async () => {
+  const parent = client(), a = client(), b = client();
+  await parent('login', 'POST', { email: 'p@x.be', password: 'motdepasse1' });
+  const ka = (await parent('kids', 'POST', { name: 'Rel A', pin: '1111' })).data.id;
+  const kb = (await parent('kids', 'POST', { name: 'Rel B', pin: '2222' })).data.id;
+  await a(`kids/${ka}/login`, 'POST', { pin: '1111' });
+  await b(`kids/${kb}/login`, 'POST', { pin: '2222' });
+  await parent('tasks', 'POST', { title: 'Sortir les poubelles', points: 10, kind: 'open', kids: [] });
+  const mm = await a('me/missions'); assert.equal(mm.status, 200, JSON.stringify(mm.data));
+  const open = mm.data.open;
+  const id = open.find((o) => o.title === 'Sortir les poubelles').id;
+  assert.equal((await a(`occurrences/${id}/claim`, 'POST', {})).status, 200);
+  const c = (await parent('claimed')).data.find((x) => x.id === id);
+  assert.equal(c.kidId, ka);
+  assert.equal((await b(`occurrences/${id}/release`, 'POST', {})).status, 409, 'un autre enfant ne peut pas la rendre');
+  assert.equal((await a(`occurrences/${id}/release`, 'POST', {})).status, 200);
+  assert.ok((await b('me/missions')).data.open.some((o) => o.id === id), 'de nouveau à prendre');
+  await b(`occurrences/${id}/claim`, 'POST', {});
+  assert.equal((await parent(`occurrences/${id}/free`, 'POST', {})).status, 200);
+  assert.equal((await parent('claimed')).data.some((x) => x.id === id), false);
+  // une fois envoyée, plus de libération
+  await a(`occurrences/${id}/claim`, 'POST', {});
+  await a(`occurrences/${id}/done`, 'POST', {});
+  assert.equal((await parent(`occurrences/${id}/free`, 'POST', {})).status, 409);
+});
