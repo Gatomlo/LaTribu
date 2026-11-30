@@ -98,7 +98,7 @@ const kidBadge = (id) => {
 async function loadData() {
   if (S.view === 'parent') {
     [S.kids, S.review, S.pending] = await Promise.all([api('kids'), api('review'), api('purchases/pending')]);
-    S.claimed = await api('claimed');
+    [S.claimed, S.available] = await Promise.all([api('claimed'), api('available')]);
     if (S.tab === 'tasks' || S.sheet) S.tasks = await api('tasks');
     if (S.tab === 'shops' || S.sheet) [S.rewards, S.accessories] = await Promise.all([api('rewards'), api('accessories')]);
     if (S.tab === 'set') S.settings = await api('settings');
@@ -314,6 +314,7 @@ function sheetFilters() {
 // Missions déclarées à valider : celles d'aujourd'hui, puis (à part) celles des jours précédents envoyées après coup.
 const reviewRow = (o) => `<div class="pair"><div class="task wait"><div class="ic">${esc(o.icon)}</div><div class="sp"><b>${esc(o.title)}</b><small>${kidBadge(o.kidId)} ${dl(o.doneAt)}${o.dueDate && o.dueDate !== todayStr() ? `<span class="chip" style="padding:2px 7px;font-size:11px">Pour le ${frd(o.dueDate)}</span>` : ''}</small>${o.photoSkipped ? `<div class="mini" style="color:var(--ko);margin-top:3px">${ic('camera')} Photo non fournie${o.photoNote ? ' : ' + esc(o.photoNote) : ''}</div>` : ''}${reviewSteps(o)}</div>${o.hasPhoto ? `<img class="thumb" src="api/occurrences/${o.id}/photo" alt="Photo" data-a="viewphoto" data-id="${o.id}">` : ''}<span class="pts">+${reviewPts(o)}</span></div>
       <div class="row" style="margin-top:8px"><button class="btn ko sp" data-a="refusesheet" data-id="${o.id}">Refuser</button><button class="btn ok sp" data-a="approve" data-id="${o.id}">Valider</button></div></div>`;
+const availableSection = () => (S.available || []).length ? `<div class="sec">À prendre aujourd'hui · ${S.available.length}</div>${S.available.map((o) => `<div class="task"><div class="ic">${esc(o.icon)}</div><div class="sp"><b>${esc(o.title)}</b><small>${o.claimMode === 'all' ? '<span class="chip" style="padding:2px 7px;font-size:11px">Pour tous</span>' : 'Premier arrivé'} · ${esc(o.label)}${o.takenBy && o.takenBy.length ? ` · déjà : <b>${esc(o.takenBy.join(', '))}</b>` : ''}</small></div><span class="pts">${o.points}</span></div>`).join('')}` : '';
 const claimedSection = () => (S.claimed || []).length ? `<div class="sec">Prises par les enfants, pas encore envoyées · ${S.claimed.length}</div><p class="mini" style="margin:-6px 2px 4px">Libère une mission si l'enfant ne la fait pas : elle redevient disponible.</p>${S.claimed.map((o) => `<div class="task"><div class="ic">${esc(o.icon)}</div><div class="sp"><b>${esc(o.title)}</b><small>${kidBadge(o.kidId)} ${o.kind === 'open' ? 'Prise le' : 'Pour le'} <b>${esc(frDate(o.dueDate))}</b>${o.label ? ' · ' + esc(o.label) : ''}</small></div><button class="btn ghost sm" data-a="freeocc" data-id="${o.id}">Libérer</button></div>`).join('')}` : '';
 const reviewList = () => {
   const t = todayStr(), cur = S.review.filter((o) => !o.dueDate || o.dueDate >= t), old = S.review.filter((o) => o.dueDate && o.dueDate < t);
@@ -329,7 +330,7 @@ function renderParent(a, nav) {
   }
   if (S.tab === 'home') {
     a.innerHTML = `<h2>À valider</h2><p class="mini" style="margin-top:2px">${S.review.length + S.pending.length ? 'Des décisions t\'attendent.' : 'Rien à valider pour le moment.'}</p>${pushBanner()}<div class="sec">Missions déclarées (${S.review.length})</div>` +
-      reviewList() + purchasesSection() + claimedSection();
+      reviewList() + purchasesSection() + availableSection() + claimedSection();
   } else if (S.tab === 'tasks') {
     const shown = S.tasks.filter(taskMatch);
     const plan = shown.filter((t) => t.kind === 'plan'), open = shown.filter((t) => t.kind === 'open');

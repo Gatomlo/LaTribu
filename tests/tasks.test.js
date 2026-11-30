@@ -423,3 +423,11 @@ test('bonus d\'équipe : versé une fois, quand tous les enfants ont validé', a
   assert.equal((await b('me')).data.points, 25);
   assert.ok((await parent(`kids/${ka}/history`)).data.some((h) => h.type === 'team' && h.delta === 15));
 }); 
+
+test('missions disponibles (vue parent)', async () => {
+  const parent = client();
+  await parent('login', 'POST', { email: 'p@x.be', password: 'motdepasse1' });
+  await parent('tasks', 'POST', { title: 'Arroser les plantes', points: 5, kind: 'open', kids: [], claimMode: 'one' });
+  const av = (await parent('available')).data;
+  assert.ok(av.some((o) => o.title === 'Arroser les plantes' && o.takenBy.length === 0));
+});
