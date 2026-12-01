@@ -370,6 +370,7 @@ function renderParent(a, nav) {
       <div class="row" style="margin-top:8px"><button class="btn ghost sm sp" data-a="hist" data-id="${k.id}">Historique</button><button class="btn ghost sm sp" data-a="stats" data-id="${k.id}">Stats</button><button class="btn ghost sm sp" data-a="badgesheet" data-id="${k.id}">Badge</button><button class="btn ghost sm sp" data-a="kudossheet" data-id="${k.id}">Bravo</button></div><button class="btn ghost sm full" style="margin-top:8px" data-a="focussheet" data-id="${k.id}">⭐ ${k.focus ? `En avant : ${esc(k.focus.title)} · ${k.focus.streak} de suite` : 'Mettre une tâche en avant'}</button></div>`; }).join('');
   } else if (S.tab === 'set') {
     a.innerHTML = `<h2>Réglages</h2><div class="sec">Enfants</div><div class="card" style="padding:0 14px">${S.kids.map((k) => `<div class="line">${avatar(k, 38)}<div class="sp"><b>${esc(k.name)}</b><div class="mini">${k.age ? k.age + ' ans · ' : ''}${k.points} pts</div></div><button class="btn ghost sm" data-a="managekid" data-id="${k.id}">Gérer</button></div>`).join('')}<div class="line" data-a="newkid" style="color:var(--acc);font-weight:600">${ic('plus')}Ajouter un enfant</div></div>
+    <div class="sec">Équilibre des points</div><div class="card"><p class="mini">Quand tu ajoutes des tâches, les points gagnés par semaine augmentent. Fixe un objectif par enfant : les points des tâches baissent en proportion, les prix ne changent pas.</p><button class="btn ghost full" style="margin-top:10px" data-a="balsheet">Équilibrer les points</button></div>
     <div class="sec">Application</div>${installCard()}<div class="sec">Notifications</div><div class="card" style="padding:0 14px">${pushLine()}
     <div class="line" data-a="notifalert">${ic('check')}<div class="sp"><b>À chaque mission ou demande</b><div class="mini">Alerte immédiate à valider</div></div>${sw(S.settings.notif.alert)}</div>
     <div class="line" data-a="notifagain">${ic('clock')}<div class="sp"><b>Second rappel aux enfants</b><div class="mini">1 h après l'heure si la tâche n'est pas faite</div></div>${sw(S.settings.notif.remindAgain)}</div>
@@ -482,6 +483,39 @@ function sheetHist() {
     ? (buys.map(purchaseRow).join('') || '<p class="mini" style="padding:16px 0">Aucune récompense demandée.</p>')
     : `<div class="mini" style="margin:10px 0 2px">Gagnés : <b>+${gain}</b> · Dépensés : <b>${spent}</b> (sur les ${all.length} dernières lignes)</div>${chips}` + (pts.map(histRow).join('') || '<p class="mini" style="padding:16px 0">Aucun mouvement.</p>');
   return `<h2>Historique · ${name}</h2><div class="seg"><button class="${S.F.hs === 'rew' ? '' : 'on'}" data-a="hseg" data-v="pts">Points</button><button class="${S.F.hs === 'rew' ? 'on' : ''}" data-a="hseg" data-v="rew">Récompenses</button></div><div style="margin-top:6px">${body}</div>`;
+}
+// ---------- Équilibrer les points (Réglages) ----------
+const fmtAt = (ts) => { const d = new Date(ts); return `${d.toLocaleDateString('fr-BE', { weekday: 'short', day: 'numeric', month: 'short' })}, ${d.toLocaleTimeString('fr-BE', { hour: '2-digit', minute: '2-digit' })}`; };
+const balPct = (a, b) => Math.round((b / a - 1) * 100);
+const balSign = (p) => `${p > 0 ? '+' : p < 0 ? '−' : ''}${Math.abs(p)} %`;
+async function balPreview() {
+  const F = S.F;
+  try { F.plan = await api(`balance/preview?kid=${F.kid}&target=${F.target}`); F.err = ''; } catch (e) { F.plan = null; F.err = e.message; }
+}
+function sheetBalance() {
+  const F = S.F, p = F.plan, kids = F.kids;
+  const k = kids.find((x) => x.id === F.kid);
+  const lvl = p ? (p.max <= 12 ? ['ok', 'Discret', 'Aucun changement ne dépasse 12 %. Peu d\'enfants le remarqueront.'] : p.max <= 25 ? ['mid', 'Visible', 'Un enfant attentif peut le voir. Fais-le en deux fois, à une semaine d\'écart.'] : ['hi', 'Très visible', 'Plus d\'un quart de changement sur au moins une tâche. Fais-le en plusieurs fois.']) : null;
+  const gap = p ? p.total - p.target : 0;
+  return `<h2>Équilibrer les points</h2><p class="mini" style="margin-top:4px">Seuls les points des tâches changent, au point près : les prix ne bougent pas.</p>
+  <label>Enfant</label><select id="f_balkid" data-chg="balkid" style="width:100%;padding:12px;border-radius:14px;border:1px solid var(--line);font:inherit">${kids.map((x) => `<option value="${x.id}" ${x.id === F.kid ? 'selected' : ''}>${esc(x.name)} · ${x.weekly} pts / semaine</option>`).join('')}</select>
+  <div class="card" style="margin-top:12px"><div class="mini">Aujourd'hui</div><div class="big">${k.weekly} <small style="font-size:14px;font-weight:500">pts / semaine</small></div><div class="mini">${k.tasks} tâche${k.tasks > 1 ? 's' : ''} récurrente${k.tasks > 1 ? 's' : ''}, toutes faites chaque jour prévu.</div></div>
+  <label>Objectif par semaine</label><div class="row" style="gap:8px"><button class="btn ghost" data-a="balminus" aria-label="Moins 10">−</button><input id="f_baltarget" data-chg="baltarget" class="ptsin" type="number" inputmode="numeric" min="20" step="10" value="${esc(F.target)}" style="flex:1;text-align:center"><button class="btn ghost" data-a="balplus" aria-label="Plus 10">+</button></div>
+  <p class="mini" style="margin-top:6px">${p ? balSign(balPct(p.current, p.target)) + ' par rapport à aujourd\'hui. ' : ''}Tout ce qu'il peut gagner en faisant toutes ses missions.</p>
+  ${F.err ? `<p class="mini" style="color:var(--ko);margin-top:10px">${esc(F.err)}</p>` : ''}
+  ${p ? `<div class="card" style="margin-top:12px"><div class="mini">Résultat pour ${esc(p.name)}</div>
+    <div class="row" style="gap:10px;margin-top:6px"><div class="sp"><div class="mini">Par semaine, après</div><b style="font-size:24px">${p.total}</b></div><div class="sp"><div class="mini">Écart avec l'objectif</div><b style="font-size:24px">${gap === 0 ? 'exact' : (gap > 0 ? '+' : '−') + Math.abs(gap) + ' pts'}</b></div></div>
+    <div class="baldisc ${lvl[0]}"><b>${lvl[1]} : changement maximum ${p.max} %</b><div>${lvl[2]}</div></div>
+    ${p.impact.length ? `<div class="balimpact"><b>Cela change aussi ${p.impact.map((e) => esc(e.name)).join(' et ')}</b><div>Des tâches de ${esc(p.name)} sont partagées : leur valeur change aussi pour ${p.impact.length > 1 ? 'eux' : 'cet enfant'}.</div><ul>${p.impact.map((e) => `<li><b>${esc(e.name)}</b> : ${e.items.map((i) => `${esc(i.title)} : ${i.from} → ${i.to}`).join(' ; ')}<br>Ses points par semaine passent de ${e.before} à ${e.after} (${e.delta > 0 ? '+' : '−'}${Math.abs(e.delta)}). Pense à régler aussi son objectif.</li>`).join('')}</ul></div>` : ''}
+    <p class="mini" style="margin-top:8px">Toutes les tâches baissent dans la même proportion, arrondies au point. Une tâche ne descend pas sous 5 points. Les bonus d'objectif et d'équipe suivent la même proportion.</p></div>
+  <button class="btn ghost full" style="margin-top:10px;justify-content:space-between" data-a="baltoggle" aria-expanded="${!!F.open}">Aperçu avant / après · ${p.items.length} tâches <span>${F.open ? '▴' : '▾'}</span></button>
+  ${F.open ? `<div class="card" style="margin-top:6px;padding:4px 12px">${p.items.map((x) => `<div class="line"><div class="sp"><b style="font-size:14px;font-weight:500">${esc(x.icon)} ${esc(x.title)}${x.sharedWith.length ? ' <span class="chip" style="padding:1px 7px;font-size:11px">partagée</span>' : ''}</b><div class="mini">${x.perWeek} × par semaine</div></div><span class="mini">${x.from} →</span> <b>${x.to}</b> <span class="mini" style="min-width:46px;text-align:right;color:${x.to < x.from ? 'var(--ko)' : 'inherit'}">${x.from === x.to ? '0 %' : balSign(balPct(x.from, x.to))}</span></div>`).join('')}<p class="mini" style="padding:8px 0">Les prix des récompenses et des accessoires ne changent pas.</p></div>` : ''}
+  <button class="btn full" style="margin-top:12px" data-a="balapply" ${p.changed ? '' : 'disabled'}>${p.changed ? 'Appliquer' : 'Rien à appliquer'}</button>` : ''}
+  <div class="sec">Derniers ajustements</div>
+  ${F.history.length ? F.history.map((h, i) => `<div class="card" style="margin-bottom:8px"><b>${fmtAt(h.at)}</b><div class="mini" style="margin:4px 0 8px">${h.lines.map((l) => `<b>${esc(l.name)}</b> : ${l.before} → ${l.after} pts / semaine`).join('<br>')}</div>
+    ${F.pending === h.id ? `<p class="mini" style="color:var(--ko)">Remettre les tâches comme avant cet ajustement ? ${i === 0 ? '' : i === 1 ? 'L\'ajustement plus récent sera annulé aussi.' : 'Les ' + i + ' ajustements plus récents seront annulés aussi.'}</p><div class="row" style="gap:8px"><button class="btn ko sp" data-a="balyes" data-id="${h.id}">Revenir à cet état</button><button class="btn ghost sp" data-a="balno">Garder</button></div>`
+      : `<button class="btn ghost sm" data-a="balask" data-id="${h.id}">Revenir à avant celui-ci</button>`}</div>`).join('') : '<p class="mini">Aucun ajustement pour l\'instant. Les prochains apparaîtront ici avec leur date.</p>'}
+  <p class="mini" style="margin-top:6px">Les 3 derniers sont gardés. Revenir à l'un d'eux remet les points des tâches comme ils étaient juste avant, et annule aussi les plus récents. Les soldes, l'historique et les points déjà gagnés ne changent jamais. Une sauvegarde de la base est faite avant chaque ajustement.</p>`;
 }
 function sheetHistCancel() {
   const h = S.F.hist.find((x) => x.id === S.F.cid);
@@ -991,6 +1025,32 @@ const A = {
     const r = await api(`occurrences/${d.id}/approve`, 'POST', body); confetti(); beep(); toast(`+${r.earned} pts pour ${kidName(r.kidId)}${r.awarded.length ? ` · bonus de série +${r.awarded[0].points}` : ''}${r.goalBonus ? ` · objectif de la semaine +${r.goalBonus}` : ''}`); },
   refusesheet(d) { S.F = { id: Number(d.id) }; S.sheet = sheetRefuse; },
   async refuse() { await api(`occurrences/${S.F.id}/refuse`, 'POST', { note: val('f_note') }); S.sheet = null; toast('Renvoyé à l\'enfant'); },
+  async balsheet() {
+    const o = await api('balance');
+    const kids = o.kids.filter((x) => x.tasks > 0);
+    if (!kids.length) { toast('Aucune tâche récurrente à équilibrer.'); return; }
+    S.F = { kids, history: o.history, kid: kids[0].id, target: Math.round(kids[0].weekly * 0.9 / 10) * 10, open: false, pending: null };
+    await balPreview(); S.sheet = sheetBalance;
+  },
+  async balkid(d) { const k = S.F.kids.find((x) => x.id === Number(d.v)); S.F.kid = k.id; S.F.target = Math.round(k.weekly * 0.9 / 10) * 10; await balPreview(); },
+  async baltarget(d) { S.F.target = Math.max(20, Math.floor(Number(d.v)) || 20); await balPreview(); },
+  async balminus() { S.F.target = Math.max(20, Number(S.F.target) - 10); await balPreview(); },
+  async balplus() { S.F.target = Number(S.F.target) + 10; await balPreview(); },
+  baltoggle() { S.F.open = !S.F.open; },
+  balask(d) { S.F.pending = Number(d.id); },
+  balno() { S.F.pending = null; },
+  async balapply() {
+    await api('balance/apply', 'POST', { kidId: S.F.kid, target: S.F.target });
+    const o = await api('balance'); S.F.kids = o.kids.filter((x) => x.tasks > 0); S.F.history = o.history;
+    const k = S.F.kids.find((x) => x.id === S.F.kid); S.F.target = Math.round(k.weekly * 0.9 / 10) * 10; S.F.pending = null;
+    await balPreview(); toast('Barème ajusté. Les prix n\'ont pas changé.');
+  },
+  async balyes(d) {
+    await api(`balance/revert/${d.id}`, 'POST', {});
+    const o = await api('balance'); S.F.kids = o.kids.filter((x) => x.tasks > 0); S.F.history = o.history;
+    const k = S.F.kids.find((x) => x.id === S.F.kid) || S.F.kids[0]; S.F.kid = k.id; S.F.target = Math.round(k.weekly * 0.9 / 10) * 10; S.F.pending = null;
+    await balPreview(); toast('Barème remis comme avant.');
+  },
   async focussheet(d) {
     const id = Number(d.id);
     const [f, tasks] = await Promise.all([api(`kids/${id}/focus`), api('tasks')]);
@@ -1116,7 +1176,7 @@ const A = {
 
 // Actions qui ne changent que le formulaire ouvert : pas de rechargement des données, la fiche est mise à jour sur place
 // (même élément, même défilement, aucune animation d'ouverture rejouée).
-const LOCAL = new Set(['hseg', 'hfilter', 'hexp', 'photoskip', 'photoback', 'taskkid', 'taskmoment', 'shopkid', 'shoplimit', 'filterreset', 'fset', 'ftoggle', 'fall', 'fnone', 'kpick', 'fphoto', 'addstep', 'delstep', 'fshared', 'ractive', 'quick', 'ipick', 'icat', 'ichoose', 'iuse']);
+const LOCAL = new Set(['balkid', 'baltarget', 'balminus', 'balplus', 'baltoggle', 'balask', 'balno', 'balapply', 'balyes', 'hseg', 'hfilter', 'hexp', 'photoskip', 'photoback', 'taskkid', 'taskmoment', 'shopkid', 'shoplimit', 'filterreset', 'fset', 'ftoggle', 'fall', 'fnone', 'kpick', 'fphoto', 'addstep', 'delstep', 'fshared', 'ractive', 'quick', 'ipick', 'icat', 'ichoose', 'iuse']);
 function renderSheetInPlace() {
   const sh = S.sheet && document.querySelector('.sheet-bg .sheet');
   if (!sh) return false;
@@ -1141,6 +1201,13 @@ document.addEventListener('click', async (e) => {
     if (err.status === 401 && (S.view === 'parent' || S.view === 'kid')) return refresh();
   }
   render();
+});
+
+// Champs qui agissent au changement (liste d'enfants, objectif) : même logique que les boutons, sans animation.
+document.addEventListener('change', async (e) => {
+  const t = e.target.closest && e.target.closest('[data-chg]');
+  if (!t || !A[t.dataset.chg]) return;
+  try { await A[t.dataset.chg]({ v: t.value }); if (!renderSheetInPlace()) render(); } catch (err) { toast(err.message); }
 });
 
 // ---------- Actualisation automatique : points, validations, refus et bravos arrivent sans recharger ----------
