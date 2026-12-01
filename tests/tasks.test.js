@@ -491,3 +491,35 @@ test('voir comme : les actions de l\'enfant sont simulées (vraies règles) mais
   assert.equal((await view('push/test', 'POST', {})).status, 403);
   assert.equal((await parent('kids')).data.some((k) => k.name === 'X'), false);
 });
+
+test('tâche en avant : objectif, série, bonus tous les N de suite et encouragement', async () => {
+  const { db } = require('../lib/db');
+  const parent = client(), a = client();
+  await parent('login', 'POST', { email: 'p@x.be', password: 'motdepasse1' });
+  const k = (await parent('kids', 'POST', { name: 'Focus', pin: '5151' })).data.id;
+  await a(`kids/${k}/login`, 'POST', { pin: '5151' });
+  const t = (await parent('tasks', 'POST', { title: 'Ranger son cartable', points: 10, kind: 'plan', repeat: 'daily', kids: [k] })).data.id;
+  const other = (await parent('tasks', 'POST', { title: 'Autre tâche', points: 5, kind: 'plan', repeat: 'daily', kids: [] })).data.id;
+  assert.equal((await parent(`kids/${k}/focus`, 'PUT', { taskId: other })).status, 400, 'tâche non attribuée à l\'enfant');
+  assert.equal((await parent(`kids/${k}/focus`, 'PUT', { taskId: t, bonusEvery: 2 })).status, 400, 'bonus incomplet');
+  const f = await parent(`kids/${k}/focus`, 'PUT', { taskId: t, goal: 'Le faire seul, sans rappel', cheers: 'Top !\nChampion', bonusEvery: 2, bonusPoints: 7 });
+  assert.equal(f.status, 200);
+  assert.deepEqual(f.data.cheers, ['Top !', 'Champion']);
+  const mine = (await a('me/missions')).data.today;
+  assert.equal(mine[0].title, 'Ranger son cartable', 'en tête de liste');
+  assert.equal(mine[0].focus.goal, 'Le faire seul, sans rappel');
+  // jour 1 (hier) validé, jour 2 (aujourd'hui) validé => 2 de suite => bonus
+  const today = dates.today();
+  const occ = mine[0].id;
+  db.prepare("INSERT INTO occurrences (task_id, kid_id, due_date, points, status) VALUES (?, ?, ?, 10, 'done')").run(t, k, dates.addDays(today, -1));
+  await a(`occurrences/${occ}/done`, 'POST', {});
+  const r = await parent(`occurrences/${occ}/approve`, 'POST', {});
+  assert.equal(r.data.focus.streak, 2);
+  assert.equal(r.data.focus.bonus, 7);
+  assert.equal((await a('me')).data.points, 17);
+  const done = (await a('me/missions')).data.today.find((o) => o.id === occ);
+  assert.ok(['Top !', 'Champion'].some((c) => done.cheer.endsWith(c)), done.cheer);
+  assert.ok((await parent(`kids/${k}/history`)).data.some((h) => h.type === 'focus' && h.delta === 7));
+  assert.equal((await parent('kids')).data.find((x) => x.id === k).focus.streak, 2);
+  assert.equal((await parent(`kids/${k}/focus`, 'DELETE')).status, 200);
+});

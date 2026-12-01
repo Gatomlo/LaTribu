@@ -360,3 +360,9 @@ input,textarea{border:1.5px solid rgba(24,18,48,.2)}
 @media (min-width:900px){body[data-view=kid] #app>.latebox{grid-column:1/-1}.latebox .task{margin-top:12px}}
 
 .sbox.add{border-style:dashed;border-color:var(--acc)}
+
+/* Tâche en avant : mission mise en valeur, objectif et encouragement */
+.task.focus{border:2px solid var(--acc,var(--violet,#6C4DFF));background:color-mix(in srgb,var(--acc,var(--violet,#6C4DFF)) 8%,#fff)}
+.focusline{font-size:13px;margin-bottom:6px;color:var(--ink)}
+.focusline b{font-family:var(--display,inherit)}
+.cheer{margin-top:6px;padding:8px 10px;border-radius:12px;background:#fff6d6;font-weight:600;font-size:14px;color:#14102A}

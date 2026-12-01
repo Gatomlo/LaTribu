@@ -237,9 +237,11 @@ function missionRow(o, interactive) {
   const ready = sendable && o.steps && o.steps.length > 0; // sous-tâches faites (en tout ou en partie) mais pas encore envoyées
   const box = interactive ? `<button class="chk ${st}${ready ? ' ready' : ''}" data-a="done" data-id="${o.id}" aria-label="${st === 'todo' || st === 'refused' ? 'Marquer comme fait' : st === 'wait' ? 'Envoyé aux parents' : 'Validé'}" ${sendable ? '' : 'disabled'}>${icon}</button>` : '';
   const pts = `<span class="pts">+${o.points}</span>`;
-  return `<div class="task mission ${st === 'refused' ? '' : st}${o.late ? ' late' : ''}"><div class="ic">${esc(o.icon)}</div><div class="sp"><b>${esc(o.title)}</b>
+  const fo = o.focus && interactive ? `<div class="focusline"><b>⭐ En avant${o.focus.streak ? ` · ${o.focus.streak} de suite` : ''}</b>${o.focus.goal ? `<div>${esc(o.focus.goal)}</div>` : ''}${o.focus.bonusEvery && st !== 'done' ? `<div class="mini">Encore ${o.focus.toBonus} de suite pour +${o.focus.bonusPoints} pts</div>` : ''}</div>` : '';
+  const cheer = o.cheer && st === 'done' ? `<div class="cheer">💬 ${esc(o.cheer)}</div>` : '';
+  return `<div class="task mission ${st === 'refused' ? '' : st}${o.late ? ' late' : ''}${o.focus && interactive ? ' focus' : ''}"><div class="ic">${esc(o.icon)}</div><div class="sp">${fo}<b>${esc(o.title)}</b>
     <small>${o.late ? '<span class="chip coral">Hier</span>' : ''}${interactive ? pts : ''}${esc(o.label)}${o.photoRequired && (st === 'todo' || st === 'refused') ? `<span class="chip" style="padding:2px 7px;font-size:11px">${ic('camera')}Photo</span>` : ''}${o.queued ? '<span class="chip" style="padding:2px 7px;font-size:11px">En attente d\'envoi</span>' : ''}${o.remindAt ? `<span class="chip" style="padding:2px 7px;font-size:11px">${ic('bell')}${esc(o.remindAt)}</span>` : ''}</small>
-    ${o.description ? `<div class="mini" style="margin-top:3px">${esc(o.description)}</div>` : ''}${st === 'refused' ? `<div class="mini" style="margin-top:3px;color:var(--ko)">Refusé${o.note ? ' : ' + esc(o.note) : ''}. À refaire.</div>` : ''}${interactive ? '' : stepList(o, can)}</div>
+    ${cheer}${o.description ? `<div class="mini" style="margin-top:3px">${esc(o.description)}</div>` : ''}${st === 'refused' ? `<div class="mini" style="margin-top:3px;color:var(--ko)">Refusé${o.note ? ' : ' + esc(o.note) : ''}. À refaire.</div>` : ''}${interactive ? '' : stepList(o, can)}</div>
     ${interactive && can && o.unassigned ? `<button class="btn ghost sm" style="margin:6px 0 0 56px" data-a="release" data-id="${o.id}">Rendre la mission</button>` : ''}${interactive ? box : pts}${interactive && o.steps && o.steps.length ? `<div class="msteps">${stepList(o, can)}</div>` : ''}</div>`;
 }
 function byMoment(list) {
@@ -334,7 +336,7 @@ function sheetFilters() {
 }
 
 // Missions déclarées à valider : celles d'aujourd'hui, puis (à part) celles des jours précédents envoyées après coup.
-const reviewRow = (o) => `<div class="pair"><div class="task wait"><div class="ic">${esc(o.icon)}</div><div class="sp"><b>${esc(o.title)}</b><small>${kidBadge(o.kidId)} ${dl(o.doneAt)}${o.dueDate && o.dueDate !== todayStr() ? `<span class="chip" style="padding:2px 7px;font-size:11px">Pour le ${frd(o.dueDate)}</span>` : ''}</small>${o.photoSkipped ? `<div class="mini" style="color:var(--ko);margin-top:3px">${ic('camera')} Photo non fournie${o.photoNote ? ' : ' + esc(o.photoNote) : ''}</div>` : ''}${reviewSteps(o)}</div>${o.hasPhoto ? `<img class="thumb" src="api/occurrences/${o.id}/photo" alt="Photo" data-a="viewphoto" data-id="${o.id}">` : ''}<span class="pts">+${reviewPts(o)}</span></div>
+const reviewRow = (o) => `<div class="pair"><div class="task wait"><div class="ic">${esc(o.icon)}</div><div class="sp"><b>${esc(o.title)}</b><small>${kidBadge(o.kidId)} ${o.isFocus ? '<span class="chip" style="padding:2px 7px;font-size:11px">⭐ Tâche en avant</span>' : ''}${dl(o.doneAt)}${o.dueDate && o.dueDate !== todayStr() ? `<span class="chip" style="padding:2px 7px;font-size:11px">Pour le ${frd(o.dueDate)}</span>` : ''}</small>${o.photoSkipped ? `<div class="mini" style="color:var(--ko);margin-top:3px">${ic('camera')} Photo non fournie${o.photoNote ? ' : ' + esc(o.photoNote) : ''}</div>` : ''}${reviewSteps(o)}</div>${o.hasPhoto ? `<img class="thumb" src="api/occurrences/${o.id}/photo" alt="Photo" data-a="viewphoto" data-id="${o.id}">` : ''}<span class="pts">+${reviewPts(o)}</span></div>
       <div class="row" style="margin-top:8px"><button class="btn ko sp" data-a="refusesheet" data-id="${o.id}">Refuser</button><button class="btn ok sp" data-a="approve" data-id="${o.id}">Valider</button></div></div>`;
 const availableSection = () => (S.available || []).length ? `<div class="sec">À prendre aujourd'hui · ${S.available.length}</div>${S.available.map((o) => `<div class="task"><div class="ic">${esc(o.icon)}</div><div class="sp"><b>${esc(o.title)}</b><small>${o.claimMode === 'all' ? '<span class="chip" style="padding:2px 7px;font-size:11px">Pour tous</span>' : 'Premier arrivé'} · ${esc(o.label)}${o.takenBy && o.takenBy.length ? ` · déjà : <b>${esc(o.takenBy.join(', '))}</b>` : ''}</small></div><span class="pts">${o.points}</span></div>`).join('')}` : '';
 const claimedSection = () => (S.claimed || []).length ? `<div class="sec">Prises par les enfants, pas encore envoyées · ${S.claimed.length}</div><p class="mini" style="margin:-6px 2px 4px">Libère une mission si l'enfant ne la fait pas : elle redevient disponible.</p>${S.claimed.map((o) => `<div class="task"><div class="ic">${esc(o.icon)}</div><div class="sp"><b>${esc(o.title)}</b><small>${kidBadge(o.kidId)} ${o.kind === 'open' ? 'Prise le' : 'Pour le'} <b>${esc(frDate(o.dueDate))}</b>${o.label ? ' · ' + esc(o.label) : ''}</small></div><button class="btn ghost sm" data-a="freeocc" data-id="${o.id}">Libérer</button></div>`).join('')}` : '';
@@ -356,12 +358,12 @@ function renderParent(a, nav) {
   } else if (S.tab === 'tasks') {
     const shown = S.tasks.filter(taskMatch);
     const plan = shown.filter((t) => t.kind === 'plan'), open = shown.filter((t) => t.kind === 'open');
-    const row = (t) => `<div class="task" data-a="edittask" data-id="${t.id}"><div class="ic">${esc(t.icon)}</div><div class="sp"><b>${esc(t.title)}</b><small>${(t.kids.length ? t.kids.map(kidBadge).join('') : kidBadge(null))}${!t.kids.length && t.claimMode === 'all' ? '<span class="chip" style="padding:2px 7px;font-size:11px">Pour tous</span>' : ''} ${t.moment ? MOMENTS.find((m) => m[0] === t.moment)[1] + ' · ' : ''}${esc(t.label)}${t.remindAt ? `<span class="chip" style="padding:2px 7px;font-size:11px">${ic('bell')}${esc(t.remindAt)}</span>` : ''}${t.photoRequired ? `<span class="chip" style="padding:2px 7px;font-size:11px" title="Photo preuve demandée">${ic('camera')}Photo</span>` : ''}</small>${t.description ? `<div class="mini" style="margin-top:3px">${esc(t.description)}</div>` : ''}${t.steps && t.steps.length ? `<div class="mini" style="margin-top:3px">${t.steps.length} sous-tâche${t.steps.length > 1 ? 's' : ''}</div>` : ''}</div><span class="pts">${t.points}</span></div>`;
+    const row = (t) => `<div class="task" data-a="edittask" data-id="${t.id}"><div class="ic">${esc(t.icon)}</div><div class="sp"><b>${esc(t.title)}</b><small>${(t.kids.length ? t.kids.map(kidBadge).join('') : kidBadge(null))}${(t.focusKids || []).length ? `<span class="chip" style="padding:2px 7px;font-size:11px">⭐ En avant : ${t.focusKids.map((id) => esc(kidName(id))).join(', ')}</span>` : ''}${!t.kids.length && t.claimMode === 'all' ? '<span class="chip" style="padding:2px 7px;font-size:11px">Pour tous</span>' : ''} ${t.moment ? MOMENTS.find((m) => m[0] === t.moment)[1] + ' · ' : ''}${esc(t.label)}${t.remindAt ? `<span class="chip" style="padding:2px 7px;font-size:11px">${ic('bell')}${esc(t.remindAt)}</span>` : ''}${t.photoRequired ? `<span class="chip" style="padding:2px 7px;font-size:11px" title="Photo preuve demandée">${ic('camera')}Photo</span>` : ''}</small>${t.description ? `<div class="mini" style="margin-top:3px">${esc(t.description)}</div>` : ''}${t.steps && t.steps.length ? `<div class="mini" style="margin-top:3px">${t.steps.length} sous-tâche${t.steps.length > 1 ? 's' : ''}</div>` : ''}</div><span class="pts">${t.points}</span></div>`;
     a.innerHTML = `<div class="row" style="gap:8px"><h2 class="sp">Tâches</h2>${filterButton('tasks')}<button class="btn sm" data-a="newtask">${ic('plus')}Nouvelle</button></div>${filterSummary('tasks')}<div class="sec">Planifiées (${plan.length})</div>${plan.map(row).join('') || emptyCard(S.tasks.length ? 'Aucune tâche pour ce filtre.' : 'Aucune tâche.')}<div class="sec">Ouvertes, sans date (${open.length})</div>${open.map(row).join('') || emptyCard('Aucune tâche ouverte.')}`;
   } else if (S.tab === 'kids') {
     a.innerHTML = `<h2>Enfants</h2>` + S.kids.map((k) => { const c = PAL[k.palette % PAL.length]; return `<div class="kidcard"><div class="hero" style="margin-top:14px;--c1:${c[0]};--c2:${c[1]};background:${c[0]}"><div class="row">${heroAvatar(k, 48)}<div class="sp"><b style="font-size:18px">${esc(k.name)}</b>${k.age ? ' · ' + k.age + ' ans' : ''}<br><small>Niveau ${k.level} · ${k.xp} XP · série ${k.streak} j · ${k.badges} badge${k.badges > 1 ? 's' : ''}</small></div><button class="eyebtn" data-a="viewas" data-id="${k.id}" aria-label="Voir comme ${esc(k.name)}" title="Voir comme ${esc(k.name)}">${ic('eye')}</button></div>
       <div class="row" style="margin-top:14px"><div class="big sp">${k.points}<small style="font-size:14px;font-weight:500"> pts</small></div><button class="btn sm" style="background:#ffffff2e" data-a="adjsheet" data-id="${k.id}">Ajuster</button></div></div>
-      <div class="row" style="margin-top:8px"><button class="btn ghost sm sp" data-a="hist" data-id="${k.id}">Historique</button><button class="btn ghost sm sp" data-a="stats" data-id="${k.id}">Stats</button><button class="btn ghost sm sp" data-a="badgesheet" data-id="${k.id}">Badge</button><button class="btn ghost sm sp" data-a="kudossheet" data-id="${k.id}">Bravo</button></div></div>`; }).join('');
+      <div class="row" style="margin-top:8px"><button class="btn ghost sm sp" data-a="hist" data-id="${k.id}">Historique</button><button class="btn ghost sm sp" data-a="stats" data-id="${k.id}">Stats</button><button class="btn ghost sm sp" data-a="badgesheet" data-id="${k.id}">Badge</button><button class="btn ghost sm sp" data-a="kudossheet" data-id="${k.id}">Bravo</button></div><button class="btn ghost sm full" style="margin-top:8px" data-a="focussheet" data-id="${k.id}">⭐ ${k.focus ? `En avant : ${esc(k.focus.title)} · ${k.focus.streak} de suite` : 'Mettre une tâche en avant'}</button></div>`; }).join('');
   } else if (S.tab === 'set') {
     a.innerHTML = `<h2>Réglages</h2><div class="sec">Enfants</div><div class="card" style="padding:0 14px">${S.kids.map((k) => `<div class="line">${avatar(k, 38)}<div class="sp"><b>${esc(k.name)}</b><div class="mini">${k.age ? k.age + ' ans · ' : ''}${k.points} pts</div></div><button class="btn ghost sm" data-a="managekid" data-id="${k.id}">Gérer</button></div>`).join('')}<div class="line" data-a="newkid" style="color:var(--acc);font-weight:600">${ic('plus')}Ajouter un enfant</div></div>
     <div class="sec">Application</div>${installCard()}<div class="sec">Notifications</div><div class="card" style="padding:0 14px">${pushLine()}
@@ -441,6 +443,18 @@ function sheetTask() {
 }
 function sheetRefuse() {
   return `<h2>Refuser la mission</h2><p class="mini" style="margin-top:4px">L'enfant la verra à refaire, avec ton motif.</p>${field('f_note', 'Motif (facultatif)', '', 'placeholder="Ex. Le lit n\'est pas fait"')}<button class="btn ko full" style="margin-top:18px" data-a="refuse">Refuser</button>`;
+}
+function sheetFocus() {
+  const k = S.kids.find((x) => x.id === S.F.id), F = S.F;
+  const mine = S.tasks.filter((t) => t.kind === 'plan' && t.kids.includes(F.id));
+  return `<h2>⭐ Tâche en avant · ${esc(k.name)}</h2><p class="mini" style="margin-top:4px">Une tâche difficile pour ${esc(k.name)}, mise en valeur les jours où elle doit être faite, avec un objectif, des encouragements et un bonus.</p>
+  ${mine.length ? `<label>Tâche</label><select id="f_ftask" style="width:100%;padding:12px;border-radius:14px;border:1px solid var(--line);font:inherit">${mine.map((t) => `<option value="${t.id}" ${String(F.ftask) === String(t.id) ? 'selected' : ''}>${esc(t.icon)} ${esc(t.title)}</option>`).join('')}</select>`
+    : '<p class="mini" style="margin-top:12px">Aucune tâche planifiée n\'est attribuée à cet enfant : crée-en une d\'abord.</p>'}
+  ${field('f_fgoal', 'Objectif (affiché à l\'enfant, facultatif)', F.fgoal, 'maxlength="140" placeholder="Ex. Le faire seul, sans rappel"')}
+  <label>Encouragements (un par ligne, facultatif)</label><textarea id="f_fcheers" rows="4" placeholder="${esc(F.defaults.join('\n'))}">${esc(F.fcheers)}</textarea><p class="mini" style="margin-top:4px">Un est choisi au hasard à chaque réussite ; l'enfant le lit et le reçoit en notification. Vide : messages proposés ci-dessus.</p>
+  <label>Bonus de points (facultatif)</label><div class="row"><input id="f_fevery" type="number" inputmode="numeric" min="0" max="30" value="${esc(F.fevery)}" placeholder="Tous les… de suite" style="flex:1"><input id="f_fpts" type="number" inputmode="numeric" min="0" value="${esc(F.fpts)}" placeholder="Points" style="flex:1"></div>
+  <p class="mini" style="margin-top:4px">Ex. 3 de suite et 10 points : +10 points à chaque série de 3 réussites consécutives. Une mission manquée ou refusée remet le compteur à zéro.</p>
+  ${mine.length ? '<button class="btn full" style="margin-top:18px" data-a="savefocus">Enregistrer</button>' : ''}${F.has ? '<button class="btn ko full" style="margin-top:8px" data-a="delfocus">Retirer la tâche en avant</button>' : ''}`;
 }
 function sheetAdjust() {
   const k = S.kids.find((x) => x.id === S.F.id);
@@ -835,6 +849,11 @@ function readInputs() {
   if (g('f_rt')) F.remindAt = g('f_rt').value;
   if (g('f_sbonus')) F.stepsBonus = g('f_sbonus').value;
   if (g('f_tbonus')) F.teamBonus = g('f_tbonus').value;
+  if (g('f_ftask')) F.ftask = g('f_ftask').value;
+  if (g('f_fgoal')) F.fgoal = g('f_fgoal').value;
+  if (g('f_fcheers')) F.fcheers = g('f_fcheers').value;
+  if (g('f_fevery')) F.fevery = g('f_fevery').value;
+  if (g('f_fpts')) F.fpts = g('f_fpts').value;
   if (g('f_phint')) F.photoHint = g('f_phint').value;
   if (g('f_pnote')) F.note = g('f_pnote').value;
   if (g('f_gc')) F.goalCount = g('f_gc').value;
@@ -968,6 +987,16 @@ const A = {
     const r = await api(`occurrences/${d.id}/approve`, 'POST', body); confetti(); beep(); toast(`+${r.earned} pts pour ${kidName(r.kidId)}${r.awarded.length ? ` · bonus de série +${r.awarded[0].points}` : ''}${r.goalBonus ? ` · objectif de la semaine +${r.goalBonus}` : ''}`); },
   refusesheet(d) { S.F = { id: Number(d.id) }; S.sheet = sheetRefuse; },
   async refuse() { await api(`occurrences/${S.F.id}/refuse`, 'POST', { note: val('f_note') }); S.sheet = null; toast('Renvoyé à l\'enfant'); },
+  async focussheet(d) {
+    const id = Number(d.id);
+    const [f, tasks] = await Promise.all([api(`kids/${id}/focus`), api('tasks')]);
+    S.tasks = tasks;
+    const first = tasks.find((t) => t.kind === 'plan' && t.kids.includes(id));
+    S.F = { id, has: !!f.taskId, defaults: f.defaultCheers, ftask: f.taskId || (first && first.id) || '', fgoal: f.goal || '', fcheers: (f.cheers || []).join('\n'), fevery: f.bonusEvery || '', fpts: f.bonusPoints || '' };
+    S.sheet = sheetFocus;
+  },
+  async savefocus() { const F = S.F; await api(`kids/${F.id}/focus`, 'PUT', { taskId: Number(F.ftask), goal: F.fgoal, cheers: F.fcheers, bonusEvery: Number(F.fevery) || 0, bonusPoints: Number(F.fpts) || 0 }); S.sheet = null; toast('Tâche en avant enregistrée'); },
+  async delfocus() { await api(`kids/${S.F.id}/focus`, 'DELETE'); S.sheet = null; toast('Tâche en avant retirée'); },
   adjsheet(d) { S.F = { id: Number(d.id), delta: '', label: '' }; S.sheet = sheetAdjust; },
   async saveadj() {
     const r = await api(`kids/${S.F.id}/adjust`, 'POST', { delta: Number(S.F.delta), label: S.F.label });
