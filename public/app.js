@@ -41,8 +41,8 @@ async function api(path, method = 'GET', body) {
   try {
     res = await fetch('api/' + path, {
       method,
-      headers: { ...(body === undefined ? {} : { 'Content-Type': 'application/json' }), ...(S.viewAs ? { 'X-View-As': String(S.viewAs) } : {}) },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      headers: { ...(body === undefined && method === 'GET' ? {} : { 'Content-Type': 'application/json' }), ...(S.viewAs ? { 'X-View-As': String(S.viewAs) } : {}) },
+      body: body === undefined ? (method === 'GET' || method === 'DELETE' ? undefined : '{}') : JSON.stringify(body), // jamais de requête sans corps JSON (le serveur la refuse)
     });
   } catch {
     S.offline = true;
