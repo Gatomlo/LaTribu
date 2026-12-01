@@ -391,3 +391,10 @@ input,textarea{border:1.5px solid rgba(24,18,48,.2)}
 /* Commentaire du parent à la validation */
 .rvnote{width:100%;margin-top:8px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);font:inherit;font-size:14px}
 .pnote{margin-top:6px;padding:8px 10px;border-radius:12px;background:#E6E0FF;font-weight:600;font-size:14px;color:#14102A}
+
+/* Mobile : l'écran est figé sur la zone visible, seul le contenu défile. Sans cela le document lui-même défilait (barre d'adresse du navigateur qui se replie,
+   100dvh qui change) et le menu flottant se retrouvait rogné en bas. */
+html,body{overflow:hidden;overscroll-behavior:none}
+@media (max-width:499px){
+  #phone{position:fixed;inset:0;width:auto;max-width:none;height:auto;max-height:none;margin:0;border-radius:0;box-shadow:none;border:0}
+}
