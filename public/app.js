@@ -213,7 +213,7 @@ function stepList(o, can) {
 }
 // Validation parent : en mode « points par sous-tâche », le parent décide de chaque sous-tâche : il peut écarter une case cochée
 // à tort (desel) et ajouter une sous-tâche faite mais oubliée par l'enfant (added).
-const desel = (S.desel = {}), added = (S.added = {});
+const desel = (S.desel = {}), added = (S.added = {}), rvnote = (S.rvnote = {});
 const stepOn = (o, x) => (x.checked ? !(desel[o.id] || []).includes(x.id) : (added[o.id] || []).includes(x.id));
 const reviewPts = (o) => {
   if (o.stepsMode !== 'each') return o.points;
@@ -239,10 +239,11 @@ function missionRow(o, interactive) {
   const pts = `<span class="pts${st === 'wait' ? ' dim' : ''}">+${o.points}${st === 'done' ? ' gagnés' : ''}</span>`;
   const state = st === 'wait' ? '<span class="pill wait">Envoyée aux parents</span>' : st === 'done' ? '<span class="pill ok">Validée</span>' : '';
   const fo = o.focus && interactive ? `<div class="focusline"><b>🔥 ${o.focus.streak ? `${o.focus.streak} de suite` : 'Mon défi du jour'}</b>${o.focus.goal ? `<div>${esc(o.focus.goal)}</div>` : ''}${o.focus.bonusEvery && st !== 'done' ? `<div class="mini">Encore ${o.focus.toBonus} de suite pour +${o.focus.bonusPoints} pts</div>` : ''}</div>` : '';
+  const pnote = o.note && st === 'done' ? `<div class="pnote">💬 ${esc(o.note)}</div>` : '';
   const cheer = o.cheer && st === 'done' ? `<div class="cheer">💬 ${esc(o.cheer)}</div>` : '';
   return `<div class="task mission ${st === 'refused' ? '' : st}${o.late ? ' late' : ''}${o.focus && interactive ? ' focus' : ''}"><div class="ic">${esc(o.icon)}</div><div class="sp">${fo}<b>${esc(o.title)}</b>
     <small>${o.late ? '<span class="chip coral">Hier</span>' : ''}${interactive ? state + pts : ''}${esc(o.label)}${o.photoRequired && (st === 'todo' || st === 'refused') ? `<span class="chip" style="padding:2px 7px;font-size:11px">${ic('camera')}Photo</span>` : ''}${o.queued ? '<span class="chip" style="padding:2px 7px;font-size:11px">En attente d\'envoi</span>' : ''}${o.remindAt ? `<span class="chip" style="padding:2px 7px;font-size:11px">${ic('bell')}${esc(o.remindAt)}</span>` : ''}</small>
-    ${cheer}${o.description ? `<div class="mini" style="margin-top:3px">${esc(o.description)}</div>` : ''}${st === 'refused' ? `<div class="mini" style="margin-top:3px;color:var(--ko)">Refusé${o.note ? ' : ' + esc(o.note) : ''}. À refaire.</div>` : ''}${interactive ? '' : stepList(o, can)}</div>
+    ${cheer}${pnote}${o.description ? `<div class="mini" style="margin-top:3px">${esc(o.description)}</div>` : ''}${st === 'refused' ? `<div class="mini" style="margin-top:3px;color:var(--ko)">Refusé${o.note ? ' : ' + esc(o.note) : ''}. À refaire.</div>` : ''}${interactive ? '' : stepList(o, can)}</div>
     ${interactive && can && o.unassigned ? `<button class="btn ghost sm" style="margin:6px 0 0 56px" data-a="release" data-id="${o.id}">Rendre la mission</button>` : ''}${interactive ? box : pts}${interactive && o.steps && o.steps.length ? `<div class="msteps">${stepList(o, can)}</div>` : ''}</div>`;
 }
 function byMoment(all) {
@@ -340,7 +341,7 @@ function sheetFilters() {
 }
 
 // Missions déclarées à valider : celles d'aujourd'hui, puis (à part) celles des jours précédents envoyées après coup.
-const reviewRow = (o) => `<div class="pair"><div class="task wait"><div class="ic">${esc(o.icon)}</div><div class="sp"><b>${esc(o.title)}</b><small>${kidBadge(o.kidId)} ${o.isFocus ? '<span class="chip" style="padding:2px 7px;font-size:11px">⭐ Tâche en avant</span>' : ''}${dl(o.doneAt)}${o.dueDate && o.dueDate !== todayStr() ? `<span class="chip" style="padding:2px 7px;font-size:11px">Pour le ${frd(o.dueDate)}</span>` : ''}</small>${o.photoSkipped ? `<div class="mini" style="color:var(--ko);margin-top:3px">${ic('camera')} Photo non fournie${o.photoNote ? ' : ' + esc(o.photoNote) : ''}</div>` : ''}${reviewSteps(o)}</div>${o.hasPhoto ? `<img class="thumb" src="api/occurrences/${o.id}/photo" alt="Photo" data-a="viewphoto" data-id="${o.id}">` : ''}<span class="pts">+${reviewPts(o)}</span></div>
+const reviewRow = (o) => `<div class="pair"><div class="task wait"><div class="ic">${esc(o.icon)}</div><div class="sp"><b>${esc(o.title)}</b><small>${kidBadge(o.kidId)} ${o.isFocus ? '<span class="chip" style="padding:2px 7px;font-size:11px">⭐ Tâche en avant</span>' : ''}${dl(o.doneAt)}${o.dueDate && o.dueDate !== todayStr() ? `<span class="chip" style="padding:2px 7px;font-size:11px">Pour le ${frd(o.dueDate)}</span>` : ''}</small>${o.photoSkipped ? `<div class="mini" style="color:var(--ko);margin-top:3px">${ic('camera')} Photo non fournie${o.photoNote ? ' : ' + esc(o.photoNote) : ''}</div>` : ''}${reviewSteps(o)}${o.steps && o.steps.length ? `<input class="rvnote" data-rvnote="${o.id}" maxlength="200" value="${esc(rvnote[o.id] || '')}" placeholder="Commentaire pour l'enfant (facultatif)" aria-label="Commentaire pour l'enfant">` : ''}</div>${o.hasPhoto ? `<img class="thumb" src="api/occurrences/${o.id}/photo" alt="Photo" data-a="viewphoto" data-id="${o.id}">` : ''}<span class="pts">+${reviewPts(o)}</span></div>
       <div class="row" style="margin-top:8px"><button class="btn ko sp" data-a="refusesheet" data-id="${o.id}">Refuser</button><button class="btn ok sp" data-a="approve" data-id="${o.id}">Valider</button></div></div>`;
 const availableSection = () => (S.available || []).length ? `<div class="sec">À prendre aujourd'hui · ${S.available.length}</div>${S.available.map((o) => `<div class="task"><div class="ic">${esc(o.icon)}</div><div class="sp"><b>${esc(o.title)}</b><small>${o.claimMode === 'all' ? '<span class="chip" style="padding:2px 7px;font-size:11px">Pour tous</span>' : 'Premier arrivé'} · ${esc(o.label)}${o.takenBy && o.takenBy.length ? ` · déjà : <b>${esc(o.takenBy.join(', '))}</b>` : ''}</small></div><span class="pts">${o.points}</span></div>`).join('')}` : '';
 const claimedSection = () => (S.claimed || []).length ? `<div class="sec">Prises par les enfants, pas encore envoyées · ${S.claimed.length}</div><p class="mini" style="margin:-6px 2px 4px">Libère une mission si l'enfant ne la fait pas : elle redevient disponible.</p>${S.claimed.map((o) => `<div class="task"><div class="ic">${esc(o.icon)}</div><div class="sp"><b>${esc(o.title)}</b><small>${kidBadge(o.kidId)} ${o.kind === 'open' ? 'Prise le' : 'Pour le'} <b>${esc(frDate(o.dueDate))}</b>${o.label ? ' · ' + esc(o.label) : ''}</small></div><button class="btn ghost sm" data-a="freeocc" data-id="${o.id}">Libérer</button></div>`).join('')}` : '';
@@ -1022,7 +1023,8 @@ const A = {
   },
   async approve(d) {
     const o = S.review.find((x) => x.id === Number(d.id)), body = o && o.stepsMode === 'each' ? { steps: o.steps.filter((x) => stepOn(o, x)).map((x) => x.id) } : {};
-    const r = await api(`occurrences/${d.id}/approve`, 'POST', body); confetti(); beep(); toast(`+${r.earned} pts pour ${kidName(r.kidId)}${r.awarded.length ? ` · bonus de série +${r.awarded[0].points}` : ''}${r.goalBonus ? ` · objectif de la semaine +${r.goalBonus}` : ''}`); },
+    if (rvnote[d.id]) body.note = rvnote[d.id];
+    const r = await api(`occurrences/${d.id}/approve`, 'POST', body); delete rvnote[d.id]; confetti(); beep(); toast(`+${r.earned} pts pour ${kidName(r.kidId)}${r.awarded.length ? ` · bonus de série +${r.awarded[0].points}` : ''}${r.goalBonus ? ` · objectif de la semaine +${r.goalBonus}` : ''}`); },
   refusesheet(d) { S.F = { id: Number(d.id) }; S.sheet = sheetRefuse; },
   async refuse() { await api(`occurrences/${S.F.id}/refuse`, 'POST', { note: val('f_note') }); S.sheet = null; toast('Renvoyé à l\'enfant'); },
   async balsheet() {
@@ -1203,6 +1205,8 @@ document.addEventListener('click', async (e) => {
   render();
 });
 
+document.addEventListener('input', (e) => { const t = e.target; if (t.dataset && t.dataset.rvnote) S.rvnote[t.dataset.rvnote] = t.value; }); // commentaire de validation : gardé sans recharger l'écran
+
 // Champs qui agissent au changement (liste d'enfants, objectif) : même logique que les boutons, sans animation.
 document.addEventListener('change', async (e) => {
   const t = e.target.closest && e.target.closest('[data-chg]');
@@ -1215,6 +1219,7 @@ document.addEventListener('change', async (e) => {
 let pulseBusy = false;
 async function pulseTick() {
   if (pulseBusy || document.hidden || S.sheet || S.offline) return;
+  if (document.activeElement && document.activeElement.classList.contains('rvnote')) return; // le parent écrit un commentaire : ne pas recharger l'écran
   const kid = S.view === 'kid' && S.me, parent = S.view === 'parent';
   if (!kid && !parent) return;
   pulseBusy = true;

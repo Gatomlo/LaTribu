@@ -523,3 +523,20 @@ test('tâche en avant : objectif, série, bonus tous les N de suite et encourage
   assert.equal((await parent('kids')).data.find((x) => x.id === k).focus.streak, 2);
   assert.equal((await parent(`kids/${k}/focus`, 'DELETE')).status, 200);
 });
+
+test('validation avec commentaire : l\'enfant le relit sur sa mission', async () => {
+  const parent = client(), a = client();
+  await parent('login', 'POST', { email: 'p@x.be', password: 'motdepasse1' });
+  const k = (await parent('kids', 'POST', { name: 'Com', pin: '7373' })).data.id;
+  await a(`kids/${k}/login`, 'POST', { pin: '7373' });
+  await parent('tasks', 'POST', { title: 'Ranger la salle de bain', points: 0, kind: 'plan', repeat: 'daily', kids: [k], stepsMode: 'each', steps: [{ label: 'Serviettes', points: 5 }, { label: 'Lavabo', points: 5 }] });
+  const m = (await a('me/missions')).data.today.find((o) => o.title === 'Ranger la salle de bain');
+  await a(`occurrences/${m.id}/steps/${m.steps[0].id}`, 'PUT', { checked: true });
+  await a(`occurrences/${m.id}/done`, 'POST', {});
+  const r = await parent(`occurrences/${m.id}/approve`, 'POST', { steps: [m.steps[0].id], note: 'Le lavabo n\'était pas nettoyé' });
+  assert.equal(r.status, 200);
+  assert.equal(r.data.note, 'Le lavabo n\'était pas nettoyé');
+  const done = (await a('me/missions')).data.today.find((o) => o.id === m.id);
+  assert.equal(done.status, 'done');
+  assert.equal(done.note, 'Le lavabo n\'était pas nettoyé');
+});

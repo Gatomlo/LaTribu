@@ -387,3 +387,7 @@ input,textarea{border:1.5px solid rgba(24,18,48,.2)}
 .baldisc.ok{background:#DCF5EA;color:#0E6B4A}.baldisc.mid{background:#FFF1D6;color:#8A5200}.baldisc.hi{background:#FDE3E0;color:#A3231A}
 .balimpact{margin-top:10px;border:1.5px solid #D98A00;background:#FFF1D6;border-radius:14px;padding:10px 12px;font-size:14px}
 .balimpact b{color:#8A5200}.balimpact ul{margin:6px 0 0;padding-left:18px}.balimpact li{margin:6px 0}
+
+/* Commentaire du parent à la validation */
+.rvnote{width:100%;margin-top:8px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);font:inherit;font-size:14px}
+.pnote{margin-top:6px;padding:8px 10px;border-radius:12px;background:#E6E0FF;font-weight:600;font-size:14px;color:#14102A}
