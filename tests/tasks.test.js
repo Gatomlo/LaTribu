@@ -456,3 +456,14 @@ test('une semaine sur deux : création par l\'API, libellé et ancrage', async (
   assert.equal(t.weekAnchor, '2026-11-16', 'ramené au lundi');
   assert.equal(t.label, 'Une semaine sur deux · Mer');
 });
+
+test('mission non attribuée planifiée : plus à prendre le lendemain de son jour', async () => {
+  const { db } = require('../lib/db');
+  const parent = client();
+  await parent('login', 'POST', { email: 'p@x.be', password: 'motdepasse1' });
+  const t = (await parent('tasks', 'POST', { title: 'Poubelles d\'hier', points: 5, kind: 'plan', repeat: 'daily', kids: [] })).data;
+  await parent('available');
+  const today = dates.today();
+  db.prepare("UPDATE occurrences SET due_date = ? WHERE task_id = ?").run(dates.addDays(today, -1), t.id);
+  assert.equal((await parent('available')).data.some((o) => o.title === 'Poubelles d\'hier' && o.dueDate < today), false);
+});
