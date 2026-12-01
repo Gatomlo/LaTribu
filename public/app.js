@@ -237,16 +237,19 @@ function missionRow(o, interactive) {
   const ready = sendable && o.steps && o.steps.length > 0; // sous-tâches faites (en tout ou en partie) mais pas encore envoyées
   const box = interactive ? `<button class="chk ${st}${ready ? ' ready' : ''}" data-a="done" data-id="${o.id}" aria-label="${st === 'todo' || st === 'refused' ? 'Marquer comme fait' : st === 'wait' ? 'Envoyé aux parents' : 'Validé'}" ${sendable ? '' : 'disabled'}>${icon}</button>` : '';
   const pts = `<span class="pts">+${o.points}</span>`;
-  const fo = o.focus && interactive ? `<div class="focusline"><b>⭐ En avant${o.focus.streak ? ` · ${o.focus.streak} de suite` : ''}</b>${o.focus.goal ? `<div>${esc(o.focus.goal)}</div>` : ''}${o.focus.bonusEvery && st !== 'done' ? `<div class="mini">Encore ${o.focus.toBonus} de suite pour +${o.focus.bonusPoints} pts</div>` : ''}</div>` : '';
+  const fo = o.focus && interactive ? `<div class="focusline"><b>🔥 ${o.focus.streak ? `${o.focus.streak} de suite` : 'Mon défi du jour'}</b>${o.focus.goal ? `<div>${esc(o.focus.goal)}</div>` : ''}${o.focus.bonusEvery && st !== 'done' ? `<div class="mini">Encore ${o.focus.toBonus} de suite pour +${o.focus.bonusPoints} pts</div>` : ''}</div>` : '';
   const cheer = o.cheer && st === 'done' ? `<div class="cheer">💬 ${esc(o.cheer)}</div>` : '';
   return `<div class="task mission ${st === 'refused' ? '' : st}${o.late ? ' late' : ''}${o.focus && interactive ? ' focus' : ''}"><div class="ic">${esc(o.icon)}</div><div class="sp">${fo}<b>${esc(o.title)}</b>
     <small>${o.late ? '<span class="chip coral">Hier</span>' : ''}${interactive ? pts : ''}${esc(o.label)}${o.photoRequired && (st === 'todo' || st === 'refused') ? `<span class="chip" style="padding:2px 7px;font-size:11px">${ic('camera')}Photo</span>` : ''}${o.queued ? '<span class="chip" style="padding:2px 7px;font-size:11px">En attente d\'envoi</span>' : ''}${o.remindAt ? `<span class="chip" style="padding:2px 7px;font-size:11px">${ic('bell')}${esc(o.remindAt)}</span>` : ''}</small>
     ${cheer}${o.description ? `<div class="mini" style="margin-top:3px">${esc(o.description)}</div>` : ''}${st === 'refused' ? `<div class="mini" style="margin-top:3px;color:var(--ko)">Refusé${o.note ? ' : ' + esc(o.note) : ''}. À refaire.</div>` : ''}${interactive ? '' : stepList(o, can)}</div>
     ${interactive && can && o.unassigned ? `<button class="btn ghost sm" style="margin:6px 0 0 56px" data-a="release" data-id="${o.id}">Rendre la mission</button>` : ''}${interactive ? box : pts}${interactive && o.steps && o.steps.length ? `<div class="msteps">${stepList(o, can)}</div>` : ''}</div>`;
 }
-function byMoment(list) {
+function byMoment(all) {
   const now = new Date().getHours(), cur = now < 12 ? 'matin' : now < 18 ? 'apres' : 'soir';
-  return [...MOMENTS.map(([k, l]) => [k, l]), [null, 'Dans la journée']].map(([k, l]) => {
+  // La tâche en avant passe toujours en tête, quel que soit son moment de la journée.
+  const pinned = all.filter((o) => o.focus), list = all.filter((o) => !o.focus);
+  const head = pinned.length ? `<div class="sec">⭐ En avant</div>${pinned.map((o) => missionRow(o, true)).join('')}` : '';
+  return head + [...MOMENTS.map(([k, l]) => [k, l]), [null, 'Dans la journée']].map(([k, l]) => {
     const items = list.filter((o) => (o.moment || null) === k);
     return items.length ? `<div class="sec" style="display:flex;gap:8px;align-items:center">${l}${k && k === cur ? '<span class="tag p">Maintenant</span>' : ''}</div>${items.map((o) => missionRow(o, true)).join('')}` : '';
   }).join('');
