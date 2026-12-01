@@ -35,6 +35,8 @@ Mission côté enfant (`missionRow`) : icône de la tâche en haut à gauche, gr
 
 **Bonus d'équipe** (migration 18, `tasks.team_bonus`, table `team_awards`) : option d'une mission « pour tous » (champ « Bonus d'équipe », 0 = aucun). Quand **chaque enfant de la famille** (au moins 2) a une validation pour la même échéance (jour ; semaine si ouverte renouvelée chaque semaine ; une fois si ouverte non renouvelée), tous reçoivent le bonus, une seule fois (`tasks.teamBonus`, appelé par `approve`, `ref_type` team, annulable dans l'historique) ; `approve` renvoie `team` et `push.onApproved` prévient chaque enfant.
 
+**Une semaine sur deux** (migration 19, `tasks.week_every` 1-4, `tasks.week_anchor` = lundi de la première semaine) : pour les répétitions « certains jours » et « chaque semaine », rythme « Chaque semaine / Une semaine sur deux / toutes les 3 ou 4 semaines » + « Première semaine » (cette semaine ou la suivante) dans le formulaire (`weekRhythm`) ; `tasks.occursOn` ne retient que les semaines à `weeksBetween(ancrage, semaine) % N = 0` (valable avant l'ancrage aussi) ; libellé « Une semaine sur deux · Mer ». Les modèles de tâches ne portent pas ce rythme.
+
 ## Fichiers clés
 - `server.js` — app Express exportée (statique, `/api`, page avec `<base>` = `{{ROOT}}`).
 - `lib/db.js` — SQLite `data/latribu.db` (`LATRIBU_DATA_DIR`), migrations par `PRAGMA user_version` : ne jamais modifier une migration déployée, en ajouter une.

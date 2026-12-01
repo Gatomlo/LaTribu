@@ -398,6 +398,7 @@ function sheetTask() {
   ${open ? '' : `<label>Répétition</label>${chips('fset', 'repeat', REPEATS, (v) => F.repeat === v)}
   ${F.repeat === 'days' ? `<div class="opts" style="margin-top:8px">${DAYS.map((d, i) => `<button class="${F.days.includes(i + 1) ? 'on' : ''}" data-a="ftoggle" data-f="days" data-v="${i + 1}">${d}</button>`).join('')}</div>` : ''}
   ${F.repeat === 'weekly' ? `<div style="margin-top:8px">${chips('fset', 'weekday', DAYS.map((d, i) => [i + 1, d]), (v) => F.days[0] === Number(v))}</div>` : ''}
+  ${F.repeat === 'days' || F.repeat === 'weekly' ? weekRhythm(F) : ''}
   ${F.repeat === 'monthly' ? field('f_md', 'Jour du mois', F.monthDay, 'type="number" min="1" max="31"') : ''}
   ${F.repeat === 'date' ? field('f_date', 'Date', F.date, 'type="date"') : ''}
   <label>Moment de la journée</label>${chips('fset', 'moment', [...MOMENTS, ['', 'Dans la journée']], (v) => (F.moment || '') === v)}`}
@@ -830,8 +831,17 @@ function readInputs() {
   if (g('f_stock')) F.stock = g('f_stock').value;
 }
 const val = (id) => (document.getElementById(id) || {}).value || '';
-const blankTask = () => ({ title: '', description: '', icon: '✨', points: '', kind: 'plan', kids: S.kids.length ? [S.kids[0].id] : [], repeat: 'daily', days: [1, 3, 5], monthDay: 1, date: '', moment: 'soir', remindAt: '', photoRequired: false, photoHint: '', steps: [], stepsMode: 'all', stepsBonus: '', reopen: '', goalCount: '', goalBonus: '', claimMode: 'one', teamBonus: '' });
-const taskBody = (F) => ({ title: F.title, description: F.description, icon: F.icon, points: Number(F.points), kind: F.kind, kids: F.kids, repeat: F.repeat, days: F.days, monthDay: Number(F.monthDay), date: F.date, moment: F.moment || null, remindAt: F.remindAt || null, photoRequired: !!F.photoRequired, photoHint: F.photoRequired ? F.photoHint || '' : '', steps: (F.steps || []).filter((x) => x.label.trim()).map((x) => ({ id: x.id, label: x.label, points: Number(x.points) || 0 })), stepsMode: (F.steps || []).some((x) => x.label.trim()) ? F.stepsMode : 'all', stepsBonus: Number(F.stepsBonus) || 0, claimMode: F.claimMode === 'all' ? 'all' : 'one', teamBonus: F.claimMode === 'all' ? Number(F.teamBonus) || 0 : 0, reopen: F.kind === 'open' ? F.reopen || null : null, goalCount: Number(F.goalCount) || 0, goalBonus: Number(F.goalBonus) || 0 });
+// Rythme en semaines : toutes les semaines, une semaine sur deux (ou 3, 4), avec la semaine de départ.
+const mondayOf = (s) => { const d = new Date(s + 'T00:00:00Z'), w = d.getUTCDay() || 7; d.setUTCDate(d.getUTCDate() - (w - 1)); return d.toISOString().slice(0, 10); };
+const addDaysStr = (s, n) => { const d = new Date(s + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+function weekRhythm(F) {
+  const every = String(F.weekEvery || 1), cur = mondayOf(todayStr()), nxt = addDaysStr(cur, 7);
+  const anchor = F.weekAnchor ? mondayOf(F.weekAnchor) : cur;
+  return `<label>Rythme</label>${chips('fset', 'weekEvery', [['1', 'Chaque semaine'], ['2', 'Une semaine sur deux'], ['3', 'Toutes les 3 sem.'], ['4', 'Toutes les 4 sem.']], (v) => every === v)}`
+    + (every !== '1' ? `<label>Première semaine</label>${chips('fset', 'weekAnchor', [[cur, 'Cette semaine'], [nxt, 'La semaine prochaine']], (v) => anchor === v)}<p class="mini" style="margin-top:6px">Semaine du ${frd(anchor)}, puis ${every === '2' ? 'une semaine sur deux' : 'toutes les ' + every + ' semaines'}.</p>` : '');
+}
+const blankTask = () => ({ title: '', description: '', icon: '✨', points: '', kind: 'plan', kids: S.kids.length ? [S.kids[0].id] : [], repeat: 'daily', days: [1, 3, 5], monthDay: 1, date: '', moment: 'soir', remindAt: '', photoRequired: false, photoHint: '', steps: [], stepsMode: 'all', stepsBonus: '', reopen: '', goalCount: '', goalBonus: '', claimMode: 'one', teamBonus: '', weekEvery: '1', weekAnchor: '' });
+const taskBody = (F) => ({ title: F.title, description: F.description, icon: F.icon, points: Number(F.points), kind: F.kind, kids: F.kids, repeat: F.repeat, days: F.days, monthDay: Number(F.monthDay), date: F.date, moment: F.moment || null, remindAt: F.remindAt || null, photoRequired: !!F.photoRequired, photoHint: F.photoRequired ? F.photoHint || '' : '', steps: (F.steps || []).filter((x) => x.label.trim()).map((x) => ({ id: x.id, label: x.label, points: Number(x.points) || 0 })), stepsMode: (F.steps || []).some((x) => x.label.trim()) ? F.stepsMode : 'all', stepsBonus: Number(F.stepsBonus) || 0, claimMode: F.claimMode === 'all' ? 'all' : 'one', teamBonus: F.claimMode === 'all' ? Number(F.teamBonus) || 0 : 0, weekEvery: Number(F.weekEvery) || 1, weekAnchor: Number(F.weekEvery) > 1 ? F.weekAnchor || mondayOf(todayStr()) : null, reopen: F.kind === 'open' ? F.reopen || null : null, goalCount: Number(F.goalCount) || 0, goalBonus: Number(F.goalBonus) || 0 });
 
 // ---------- Actions ----------
 const A = {
@@ -913,7 +923,7 @@ const A = {
   newtask() { S.F = blankTask(); S.sheet = sheetTask; },
   edittask(d) {
     const t = S.tasks.find((x) => x.id === Number(d.id));
-    S.F = { id: t.id, title: t.title, description: t.description, icon: t.icon, points: t.points, kind: t.kind, kids: t.kids.slice(), repeat: t.repeat || 'daily', days: t.days ? t.days.slice() : [1, 3, 5], monthDay: t.monthDay || 1, date: t.date || '', moment: t.moment || '', remindAt: t.remindAt || '', photoRequired: t.photoRequired, photoHint: t.photoHint || '', steps: (t.steps || []).map((x) => ({ ...x })), stepsMode: t.stepsMode || 'all', stepsBonus: t.stepsBonus || '', reopen: t.reopen || '', goalCount: t.goalCount || '', goalBonus: t.goalBonus || '', claimMode: t.claimMode || 'one', teamBonus: t.teamBonus || '' };
+    S.F = { id: t.id, title: t.title, description: t.description, icon: t.icon, points: t.points, kind: t.kind, kids: t.kids.slice(), repeat: t.repeat || 'daily', days: t.days ? t.days.slice() : [1, 3, 5], monthDay: t.monthDay || 1, date: t.date || '', moment: t.moment || '', remindAt: t.remindAt || '', photoRequired: t.photoRequired, photoHint: t.photoHint || '', steps: (t.steps || []).map((x) => ({ ...x })), stepsMode: t.stepsMode || 'all', stepsBonus: t.stepsBonus || '', reopen: t.reopen || '', goalCount: t.goalCount || '', goalBonus: t.goalBonus || '', claimMode: t.claimMode || 'one', teamBonus: t.teamBonus || '', weekEvery: String(t.weekEvery || 1), weekAnchor: t.weekAnchor || '' };
     S.sheet = sheetTask;
   },
   async savetask() {

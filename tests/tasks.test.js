@@ -25,6 +25,18 @@ const client = () => {
   };
 };
 
+test('une semaine sur deux', () => {
+  const t = { repeat: 'days', days: [1, 3], week_every: 2, week_anchor: '2026-11-16' };
+  assert.ok(tasks.occursOn(t, '2026-11-16'), 'semaine d\'ancrage');
+  assert.ok(!tasks.occursOn(t, '2026-11-23'), 'semaine suivante : non');
+  assert.ok(tasks.occursOn(t, '2026-11-30'), 'deux semaines plus tard : oui');
+  assert.ok(tasks.occursOn(t, '2026-11-18'));
+  assert.ok(tasks.occursOn(t, '2026-11-02'), 'avant l\'ancrage aussi');
+  assert.ok(!tasks.occursOn(t, '2026-11-09'));
+  assert.ok(tasks.occursOn({ repeat: 'weekly', days: [2], week_every: 1 }, '2026-11-24'));
+  assert.equal(tasks.repeatLabel({ kind: 'plan', repeat: 'weekly', days: '[2]', week_every: 2 }), 'Une semaine sur deux · Mar');
+});
+
 test('récurrences : jours, semaine, mois, date', () => {
   const lundi = '2026-11-16', mardi = '2026-11-17';
   assert.equal(dates.weekday(lundi), 1);
@@ -430,4 +442,17 @@ test('missions disponibles (vue parent)', async () => {
   await parent('tasks', 'POST', { title: 'Arroser les plantes', points: 5, kind: 'open', kids: [], claimMode: 'one' });
   const av = (await parent('available')).data;
   assert.ok(av.some((o) => o.title === 'Arroser les plantes' && o.takenBy.length === 0));
+});
+
+test('une semaine sur deux : création par l\'API, libellé et ancrage', async () => {
+  const parent = client();
+  await parent('login', 'POST', { email: 'p@x.be', password: 'motdepasse1' });
+  const bad = await parent('tasks', 'POST', { title: 'X', points: 5, kind: 'plan', repeat: 'weekly', days: [3], weekEvery: 9, kids: [] });
+  assert.equal(bad.status, 400);
+  const ok = await parent('tasks', 'POST', { title: 'Poubelles vertes', points: 5, kind: 'plan', repeat: 'weekly', days: [3], weekEvery: 2, weekAnchor: '2026-11-18', kids: [] });
+  assert.equal(ok.status, 201);
+  const t = (await parent('tasks')).data.find((x) => x.title === 'Poubelles vertes');
+  assert.equal(t.weekEvery, 2);
+  assert.equal(t.weekAnchor, '2026-11-16', 'ramené au lundi');
+  assert.equal(t.label, 'Une semaine sur deux · Mer');
 });
