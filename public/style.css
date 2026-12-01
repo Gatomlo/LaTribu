@@ -366,3 +366,17 @@ input,textarea{border:1.5px solid rgba(24,18,48,.2)}
 .focusline{font-size:13px;margin-bottom:6px;color:var(--ink)}
 .focusline b{font-family:var(--display,inherit)}
 .cheer{margin-top:6px;padding:8px 10px;border-radius:12px;background:#fff6d6;font-weight:600;font-size:14px;color:#14102A}
+
+/* États d'une mission côté enfant : à faire (couleur de l'enfant), envoyée aux parents (bleu), validée (vert, points gagnés) */
+.task.mission.todo .chk,.task.mission.refused .chk{border-color:var(--acc);color:var(--acc)}
+.task.mission.todo .chk svg,.task.mission.refused .chk svg{opacity:.45}
+.task.mission .chk:disabled{border-color:rgba(24,18,48,.2);color:rgba(24,18,48,.25)}
+.task.mission.wait{opacity:1;outline:0;border:1.5px solid #0B6FA8;background:#fff}
+.task.mission.wait b{text-decoration:none;color:var(--ink)}
+.task.mission.wait .chk{border-color:#0B6FA8;background:#DDF0FB;color:#0B6FA8}
+.task.mission.done{opacity:1;background:#DCF5EA;border:1.5px solid #0E8A5F}
+.task.mission.done b{text-decoration:line-through;text-decoration-color:#0E8A5F;text-decoration-thickness:2px;color:var(--ink)}
+.task.mission.done .chk{background:#0E8A5F;border-color:#0E8A5F;color:#fff}
+.pts.dim{opacity:.55}
+.pill{display:inline-flex;align-items:center;border-radius:99px;padding:2px 9px;font:700 12px var(--display,inherit);margin-right:4px}
+.pill.wait{background:#DDF0FB;color:#0B6FA8}.pill.ok{background:#DCF5EA;color:#0E8A5F}
