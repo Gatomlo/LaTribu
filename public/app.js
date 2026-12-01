@@ -41,7 +41,7 @@ async function api(path, method = 'GET', body) {
   try {
     res = await fetch('api/' + path, {
       method,
-      headers: { ...(body === undefined ? {} : { 'Content-Type': 'application/json' }), ...(S.viewAs && method === 'GET' ? { 'X-View-As': String(S.viewAs) } : {}) },
+      headers: { ...(body === undefined ? {} : { 'Content-Type': 'application/json' }), ...(S.viewAs ? { 'X-View-As': String(S.viewAs) } : {}) },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch {
@@ -51,8 +51,30 @@ async function api(path, method = 'GET', body) {
   if (S.offline) { S.offline = false; setTimeout(() => qFlush(), 0); } // le réseau est revenu : envoi des missions en attente
   const data = await res.json().catch(() => ({}));
   if (!res.ok) { const e = new Error(data.error || 'Erreur réseau.'); e.status = res.status; throw e; }
+  if (S.viewAs && method !== 'GET') simApply(path, method, body); // aperçu : l'action a été jouée puis annulée côté serveur
   return data;
 }
+// Aperçu « voir comme » : les actions de l'enfant sont vraiment contrôlées par le serveur puis annulées. Pour que l'effet reste
+// visible à l'écran, il est rejoué sur l'état local (S.sim) jusqu'à « Réinitialiser » ; rien n'est enregistré.
+function simApply(path, method, body) {
+  S.sim = true;
+  const all = () => [...S.missions.today, ...(S.missions.late || [])];
+  let m;
+  if ((m = path.match(/^occurrences\/(\d+)\/steps\/(\d+)$/))) {
+    const o = all().find((x) => x.id === Number(m[1])), st = o && o.steps.find((x) => x.id === Number(m[2]));
+    if (st) st.checked = !!(body && body.checked);
+  } else if ((m = path.match(/^occurrences\/(\d+)\/done$/))) {
+    const o = all().find((x) => x.id === Number(m[1]));
+    if (o) o.status = 'wait';
+  } else if ((m = path.match(/^occurrences\/(\d+)\/claim$/))) {
+    const i = S.missions.open.findIndex((x) => x.id === Number(m[1]));
+    if (i >= 0) { const [o] = S.missions.open.splice(i, 1); S.missions.today.push({ ...o, status: 'todo' }); }
+  } else if ((m = path.match(/^occurrences\/(\d+)\/release$/))) {
+    const i = S.missions.today.findIndex((x) => x.id === Number(m[1]));
+    if (i >= 0) { const [o] = S.missions.today.splice(i, 1); S.missions.open.push({ ...o, status: 'todo' }); }
+  } else if (path === 'me/palette' && S.me) S.me.palette = Number(body.palette);
+}
+
 
 // ---------- État ----------
 const S = { viewAs: null, shopKid: null, shopLimit: '', fkind: 'tasks', taskKid: '', taskMoment: '', session: null, view: 'login', tab: 'home', pin: '', kidId: null, profiles: [], kids: [], tasks: [], review: [], me: null, missions: { today: [], late: [], open: [], upcoming: [] }, hist: [], shop: { rewards: [], accessories: [] }, purchases: [], rewards: [], accessories: [], pending: [], shopSeg: 'rew', settings: { streakBonus: {}, notif: { alert: true, digest: '20:00', remindAgain: true }, photo: { enabled: false, keepDays: 7 } }, templates: [], taskDraft: null, offline: false, push: 'unknown', fx: false, sheet: null, F: {} };
@@ -103,7 +125,7 @@ async function loadData() {
     if (S.tab === 'shops' || S.sheet) [S.rewards, S.accessories] = await Promise.all([api('rewards'), api('accessories')]);
     if (S.tab === 'set') S.settings = await api('settings');
   } else if (S.view === 'kid') {
-    [S.me, S.missions] = await Promise.all([api('me'), api('me/missions')]);
+    if (!(S.viewAs && S.sim && S.me)) [S.me, S.missions] = await Promise.all([api('me'), api('me/missions')]); // simulation en cours : l'état local fait foi
     const cel = S.me.celebrate; // niveau gagné ou badge obtenu depuis la dernière ouverture
     if (!S.viewAs && !S.sheet && (cel.levelUp || cel.badges.length || cel.perfectDay || cel.kudos.length)) { S.sheet = sheetCelebrate; S.fx = true; } // l'aperçu parent ne « voit » rien à la place de l'enfant
     if (!S.viewAs) { applyQueued(); kidCacheSave(); }
@@ -265,7 +287,7 @@ function renderKid(a, nav) {
     ${nu ? `<div class="teaser">${ic('lock')}<span class="sp">Niveau ${nu.level} : ${nu.items.map(esc).join(', ')}</span><button class="btn sm" style="background:#fff;color:var(--violetd);box-shadow:none" data-a="tab" data-t="shop">Boutique</button></div>` : ''}</section>`;
   const greet = `<div class="hello"><div><div class="cap">${esc(new Date().toLocaleDateString('fr-BE', { weekday: 'long', day: 'numeric', month: 'long' }))}</div><h2>Salut ${esc(m.name)}</h2></div><span class="streak">${ic('flame')}${m.streak} j</span></div>`;
   const M = S.missions;
-  const preview = S.viewAs ? `<div style="position:sticky;top:0;z-index:5;display:flex;gap:10px;align-items:center;justify-content:space-between;background:#2a2418;color:#fff;padding:8px 8px 8px 14px;border-radius:12px;margin-bottom:10px;font-size:13px">${ic('user')}<span class="sp">Vue de <b>${esc(m.name)}</b> · lecture seule</span><button class="btn sm" data-a="exitview">Quitter</button></div>` : '';
+  const preview = S.viewAs ? `<div style="position:sticky;top:0;z-index:5;display:flex;gap:10px;align-items:center;justify-content:space-between;background:#2a2418;color:#fff;padding:8px 8px 8px 14px;border-radius:12px;margin-bottom:10px;font-size:13px">${ic('user')}<span class="sp">Vue de <b>${esc(m.name)}</b> · ${S.sim ? 'simulation : rien n\'est enregistré' : 'tu peux tout essayer, rien n\'est enregistré'}</span>${S.sim ? '<button class="btn ghost sm" data-a="simreset">Réinitialiser</button>' : ''}<button class="btn sm" data-a="exitview">Quitter</button></div>` : '';
   if (S.tab === 'home') {
     const done = M.today.filter((o) => o.status === 'done').length;
     a.innerHTML = greet + hero + offlineBanner() + readyBanner() + pushBanner() + kudosCard() + goalCard() + (M.today.length
@@ -771,7 +793,7 @@ async function submitMission(id, photo, skip) {
   try {
     await api(`occurrences/${id}/done`, 'POST', body); confetti(); beep(); toast('Envoyé aux parents pour validation');
   } catch (e) {
-    if (!e.network) throw e;
+    if (!e.network || S.viewAs) throw e;
     qSave([...qLoad(), { kid: S.session.kid.id, occ: id, path: `occurrences/${id}/done`, body }]);
     applyQueued(); kidCacheSave(); toast('Hors connexion : la mission partira dès le retour du réseau.');
   }
@@ -881,8 +903,9 @@ const A = {
   async notifdigest(d) { S.settings = await api('settings', 'PUT', { notif: { digest: d.v || null } }); },
   sound() { try { localStorage.setItem('tribu_sound', soundOn() ? '0' : '1'); } catch { /* stockage indisponible */ } beep(); },
   togglelate() { S.lateOpen = !S.lateOpen; },
-  viewas(d) { S.viewAs = Number(d.id); S.view = 'kid'; S.tab = 'home'; S.me = null; S.missions = { today: [], late: [], open: [], upcoming: [] }; S.sheet = null; },
-  exitview() { S.viewAs = null; S.view = 'parent'; S.tab = 'kids'; S.me = null; S.sheet = null; },
+  viewas(d) { S.sim = false; S.viewAs = Number(d.id); S.view = 'kid'; S.tab = 'home'; S.me = null; S.missions = { today: [], late: [], open: [], upcoming: [] }; S.sheet = null; },
+  simreset() { S.sim = false; },
+  exitview() { S.viewAs = null; S.sim = false; S.view = 'parent'; S.tab = 'kids'; S.me = null; S.sheet = null; },
   async kidcolor(d) { await api(`kids/${S.F.id}`, 'PATCH', { palette: Number(d.v) }); },
   async mycolor(d) { await api('me/palette', 'PUT', { palette: Number(d.v) }); },
   async streakmin(d) { await api(`kids/${S.F.id}`, 'PATCH', { streakMin: Number(d.v) }); toast('Série mise à jour'); },
@@ -1060,7 +1083,6 @@ const A = {
 
 // Actions qui ne changent que le formulaire ouvert : pas de rechargement des données, la fiche est mise à jour sur place
 // (même élément, même défilement, aucune animation d'ouverture rejouée).
-const VIEW_OK = new Set(['tab', 'shopseg', 'stats', 'statnav', 'sound', 'closesheet', 'exitview']); // seules actions permises en aperçu parent
 const LOCAL = new Set(['hseg', 'hfilter', 'hexp', 'photoskip', 'photoback', 'taskkid', 'taskmoment', 'shopkid', 'shoplimit', 'filterreset', 'fset', 'ftoggle', 'fall', 'fnone', 'kpick', 'fphoto', 'addstep', 'delstep', 'fshared', 'ractive', 'quick', 'ipick', 'icat', 'ichoose', 'iuse']);
 function renderSheetInPlace() {
   const sh = S.sheet && document.querySelector('.sheet-bg .sheet');
@@ -1077,7 +1099,6 @@ document.addEventListener('click', async (e) => {
   const f = A[b.dataset.a];
   if (!f) return;
   readInputs();
-  if (S.viewAs && !VIEW_OK.has(b.dataset.a)) { toast('Aperçu en lecture seule : rien ne peut être modifié.'); return; }
   try {
     await f(b.dataset);
     if (LOCAL.has(b.dataset.a) && renderSheetInPlace()) return;
@@ -1101,7 +1122,7 @@ async function pulseTick() {
     const res = await fetch(kid ? 'api/me/pulse' : 'api/pulse', { headers: S.viewAs ? { 'X-View-As': String(S.viewAs) } : {}, cache: 'no-store' });
     if (!res.ok) return;
     const { v } = await res.json();
-    if (v === S.pulse) return;
+    if (v === S.pulse || (S.viewAs && S.sim)) return;
     const before = kid ? S.me.points : 0;
     S.pulse = v; // le premier relevé recharge aussi : il rattrape ce qui a changé depuis l'ouverture de l'écran
     await loadData();

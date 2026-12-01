@@ -18,11 +18,13 @@ test.after(() => server.close());
 const client = () => {
   let cookie = '';
   const jar = {};
-  return async (p, method = 'GET', body) => {
+  const call = async (p, method = 'GET', body) => {
     const res = await fetch(base + p, { method, headers: { 'Content-Type': 'application/json', cookie }, body: body && JSON.stringify(body) });
     for (const c of res.headers.getSetCookie()) { const [kv] = c.split(';'); jar[kv.split('=')[0]] = kv; cookie = Object.values(jar).join('; '); } // session + appareil
     return { status: res.status, data: await res.json() };
   };
+  call.cookie = () => cookie;
+  return call;
 };
 
 test('une semaine sur deux', () => {
@@ -466,4 +468,26 @@ test('mission non attribuée planifiée : plus à prendre le lendemain de son jo
   const today = dates.today();
   db.prepare("UPDATE occurrences SET due_date = ? WHERE task_id = ?").run(dates.addDays(today, -1), t.id);
   assert.equal((await parent('available')).data.some((o) => o.title === 'Poubelles d\'hier' && o.dueDate < today), false);
+});
+
+test('voir comme : les actions de l\'enfant sont simulées (vraies règles) mais jamais enregistrées', async () => {
+  const parent = client();
+  await parent('login', 'POST', { email: 'p@x.be', password: 'motdepasse1' });
+  const kid = (await parent('kids', 'POST', { name: 'Simu', pin: '4242' })).data.id;
+  await parent('tasks', 'POST', { title: 'Mission simulée', points: 30, kind: 'plan', repeat: 'daily', kids: [kid] });
+  const view = async (p, method = 'GET', body) => {
+    const res = await fetch(base + p, { method, headers: { 'Content-Type': 'application/json', cookie: parent.cookie(), 'X-View-As': String(kid) }, body: body && JSON.stringify(body) });
+    return { status: res.status, data: await res.json() };
+  };
+  const m = (await view('me/missions')).data.today.find((o) => o.title === 'Mission simulée');
+  const r = await view(`occurrences/${m.id}/done`, 'POST', {});
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  const after = (await view('me/missions')).data.today.find((o) => o.title === 'Mission simulée');
+  assert.equal(after.status, 'todo', 'rien n\'est enregistré');
+  assert.equal((await parent('review')).data.some((o) => o.title === 'Mission simulée'), false);
+  // les règles s'appliquent : mission d'un autre enfant, action non simulable
+  assert.equal((await view(`occurrences/999999/done`, 'POST', {})).status, 409);
+  assert.equal((await view('kids', 'POST', { name: 'X', pin: '1234' })).status, 403);
+  assert.equal((await view('push/test', 'POST', {})).status, 403);
+  assert.equal((await parent('kids')).data.some((k) => k.name === 'X'), false);
 });

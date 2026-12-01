@@ -133,14 +133,15 @@ test('en-têtes et erreurs : API jamais en cache, messages internes masqués', a
   assert.equal((await anon('kids')).headers.get('cache-control'), 'no-store');
 });
 
-test('voir comme : un parent lit l\'écran d\'un enfant, sans rien pouvoir modifier', async () => {
+test('voir comme : un parent lit l\'écran d\'un enfant et simule ses actions, sans rien enregistrer', async () => {
   const { parent, kid: k } = await family();
   const asKid = async (path, method = 'GET', as = k, withCookie = true) =>
     (await fetch(base + path, { method, headers: { 'Content-Type': 'application/json', 'X-View-As': String(as), ...(withCookie ? { cookie: parent.cookie() } : {}), 'X-Forwarded-For': parent.ip } })).status;
   assert.equal(await asKid('me'), 200);
   assert.equal(await asKid('me/missions'), 200);
-  assert.equal(await asKid('me/seen', 'POST'), 403, 'aucune écriture en aperçu');
-  assert.equal(await asKid('me/purchases', 'POST'), 403);
+  assert.equal(await asKid('me/seen', 'POST'), 200, 'action simulée');
+  assert.ok(await asKid('me/purchases', 'POST') < 500);
+  assert.equal(await asKid('kids', 'POST'), 403, 'action de parent : non simulable');
   assert.equal(await asKid('me', 'GET', 99999), 404);
   assert.equal(await asKid('me', 'GET', k, false), 401, 'sans connexion parent, l\'en-tête ne donne rien');
 });
