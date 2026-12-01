@@ -341,7 +341,7 @@ function sheetFilters() {
 }
 
 // Missions déclarées à valider : celles d'aujourd'hui, puis (à part) celles des jours précédents envoyées après coup.
-const reviewRow = (o) => `<div class="pair"><div class="task wait"><div class="ic">${esc(o.icon)}</div><div class="sp"><b>${esc(o.title)}</b><small>${kidBadge(o.kidId)} ${o.isFocus ? '<span class="chip" style="padding:2px 7px;font-size:11px">⭐ Tâche en avant</span>' : ''}${dl(o.doneAt)}${o.dueDate && o.dueDate !== todayStr() ? `<span class="chip" style="padding:2px 7px;font-size:11px">Pour le ${frd(o.dueDate)}</span>` : ''}</small>${o.photoSkipped ? `<div class="mini" style="color:var(--ko);margin-top:3px">${ic('camera')} Photo non fournie${o.photoNote ? ' : ' + esc(o.photoNote) : ''}</div>` : ''}${reviewSteps(o)}${o.steps && o.steps.length ? `<input class="rvnote" data-rvnote="${o.id}" maxlength="200" value="${esc(rvnote[o.id] || '')}" placeholder="Commentaire pour l'enfant (facultatif)" aria-label="Commentaire pour l'enfant">` : ''}</div>${o.hasPhoto ? `<img class="thumb" src="api/occurrences/${o.id}/photo" alt="Photo" data-a="viewphoto" data-id="${o.id}">` : ''}<span class="pts">+${reviewPts(o)}</span></div>
+const reviewRow = (o) => `<div class="pair"><div class="task wait"><div class="ic">${esc(o.icon)}</div><div class="sp"><b>${esc(o.title)}</b><small>${kidBadge(o.kidId)} ${o.isFocus ? '<span class="chip" style="padding:2px 7px;font-size:11px">⭐ Tâche en avant</span>' : ''}${dl(o.doneAt)}${o.dueDate && o.dueDate !== todayStr() ? `<span class="chip" style="padding:2px 7px;font-size:11px">Pour le ${frd(o.dueDate)}</span>` : ''}</small>${o.photoSkipped ? `<div class="mini" style="color:var(--ko);margin-top:3px">${ic('camera')} Photo non fournie${o.photoNote ? ' : ' + esc(o.photoNote) : ''}</div>` : ''}${reviewSteps(o)}<input class="rvnote" data-rvnote="${o.id}" maxlength="200" value="${esc(rvnote[o.id] || '')}" placeholder="Commentaire pour l'enfant (facultatif)" aria-label="Commentaire pour l'enfant"></div>${o.hasPhoto ? `<img class="thumb" src="api/occurrences/${o.id}/photo" alt="Photo" data-a="viewphoto" data-id="${o.id}">` : ''}<span class="pts">+${reviewPts(o)}</span></div>
       <div class="row" style="margin-top:8px"><button class="btn ko sp" data-a="refusesheet" data-id="${o.id}">Refuser</button><button class="btn ok sp" data-a="approve" data-id="${o.id}">Valider</button></div></div>`;
 const availableSection = () => (S.available || []).length ? `<div class="sec">À prendre aujourd'hui · ${S.available.length}</div>${S.available.map((o) => `<div class="task"><div class="ic">${esc(o.icon)}</div><div class="sp"><b>${esc(o.title)}</b><small>${o.claimMode === 'all' ? '<span class="chip" style="padding:2px 7px;font-size:11px">Pour tous</span>' : 'Premier arrivé'} · ${esc(o.label)}${o.takenBy && o.takenBy.length ? ` · déjà : <b>${esc(o.takenBy.join(', '))}</b>` : ''}</small></div><span class="pts">${o.points}</span></div>`).join('')}` : '';
 const claimedSection = () => (S.claimed || []).length ? `<div class="sec">Prises par les enfants, pas encore envoyées · ${S.claimed.length}</div><p class="mini" style="margin:-6px 2px 4px">Libère une mission si l'enfant ne la fait pas : elle redevient disponible.</p>${S.claimed.map((o) => `<div class="task"><div class="ic">${esc(o.icon)}</div><div class="sp"><b>${esc(o.title)}</b><small>${kidBadge(o.kidId)} ${o.kind === 'open' ? 'Prise le' : 'Pour le'} <b>${esc(frDate(o.dueDate))}</b>${o.label ? ' · ' + esc(o.label) : ''}</small></div><button class="btn ghost sm" data-a="freeocc" data-id="${o.id}">Libérer</button></div>`).join('')}` : '';
@@ -448,7 +448,7 @@ function sheetTask() {
   ${F.id ? '<button class="btn ko full" style="margin-top:8px" data-a="deltask">Supprimer la tâche</button>' : ''}`;
 }
 function sheetRefuse() {
-  return `<h2>Refuser la mission</h2><p class="mini" style="margin-top:4px">L'enfant la verra à refaire, avec ton motif.</p>${field('f_note', 'Motif (facultatif)', '', 'placeholder="Ex. Le lit n\'est pas fait"')}<button class="btn ko full" style="margin-top:18px" data-a="refuse">Refuser</button>`;
+  return `<h2>Refuser la mission</h2><p class="mini" style="margin-top:4px">L'enfant la verra à refaire, avec ton motif.</p>${field('f_note', 'Motif (facultatif)', S.F.note || '', 'maxlength="200" placeholder="Ex. Le lit n\'est pas fait"')}<button class="btn ko full" style="margin-top:18px" data-a="refuse">Refuser</button>`;
 }
 function sheetFocus() {
   const k = S.kids.find((x) => x.id === S.F.id), F = S.F;
@@ -1025,8 +1025,8 @@ const A = {
     const o = S.review.find((x) => x.id === Number(d.id)), body = o && o.stepsMode === 'each' ? { steps: o.steps.filter((x) => stepOn(o, x)).map((x) => x.id) } : {};
     if (rvnote[d.id]) body.note = rvnote[d.id];
     const r = await api(`occurrences/${d.id}/approve`, 'POST', body); delete rvnote[d.id]; confetti(); beep(); toast(`+${r.earned} pts pour ${kidName(r.kidId)}${r.awarded.length ? ` · bonus de série +${r.awarded[0].points}` : ''}${r.goalBonus ? ` · objectif de la semaine +${r.goalBonus}` : ''}`); },
-  refusesheet(d) { S.F = { id: Number(d.id) }; S.sheet = sheetRefuse; },
-  async refuse() { await api(`occurrences/${S.F.id}/refuse`, 'POST', { note: val('f_note') }); S.sheet = null; toast('Renvoyé à l\'enfant'); },
+  refusesheet(d) { S.F = { id: Number(d.id), note: rvnote[d.id] || '' }; S.sheet = sheetRefuse; }, // le commentaire déjà écrit devient le motif
+  async refuse() { const id = S.F.id; await api(`occurrences/${id}/refuse`, 'POST', { note: val('f_note') }); delete rvnote[id]; S.sheet = null; toast('Renvoyé à l\'enfant'); },
   async balsheet() {
     const o = await api('balance');
     const kids = o.kids.filter((x) => x.tasks > 0);
