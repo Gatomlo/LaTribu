@@ -213,7 +213,7 @@ function stepList(o, can) {
 }
 // Validation parent : en mode « points par sous-tâche », le parent décide de chaque sous-tâche : il peut écarter une case cochée
 // à tort (desel) et ajouter une sous-tâche faite mais oubliée par l'enfant (added).
-const desel = (S.desel = {}), added = (S.added = {}), rvnote = (S.rvnote = {});
+const desel = (S.desel = {}), added = (S.added = {});
 const stepOn = (o, x) => (x.checked ? !(desel[o.id] || []).includes(x.id) : (added[o.id] || []).includes(x.id));
 const reviewPts = (o) => {
   if (o.stepsMode !== 'each') return o.points;
@@ -341,8 +341,9 @@ function sheetFilters() {
 }
 
 // Missions déclarées à valider : celles d'aujourd'hui, puis (à part) celles des jours précédents envoyées après coup.
-const reviewRow = (o) => `<div class="pair"><div class="task wait"><div class="ic">${esc(o.icon)}</div><div class="sp"><b>${esc(o.title)}</b><small>${kidBadge(o.kidId)} ${o.isFocus ? '<span class="chip" style="padding:2px 7px;font-size:11px">⭐ Tâche en avant</span>' : ''}${dl(o.doneAt)}${o.dueDate && o.dueDate !== todayStr() ? `<span class="chip" style="padding:2px 7px;font-size:11px">Pour le ${frd(o.dueDate)}</span>` : ''}</small>${o.photoSkipped ? `<div class="mini" style="color:var(--ko);margin-top:3px">${ic('camera')} Photo non fournie${o.photoNote ? ' : ' + esc(o.photoNote) : ''}</div>` : ''}${reviewSteps(o)}<input class="rvnote" data-rvnote="${o.id}" maxlength="200" value="${esc(rvnote[o.id] || '')}" placeholder="Commentaire pour l'enfant (facultatif)" aria-label="Commentaire pour l'enfant"></div>${o.hasPhoto ? `<img class="thumb" src="api/occurrences/${o.id}/photo" alt="Photo" data-a="viewphoto" data-id="${o.id}">` : ''}<span class="pts">+${reviewPts(o)}</span></div>
-      <div class="row" style="margin-top:8px"><button class="btn ko sp" data-a="refusesheet" data-id="${o.id}">Refuser</button><button class="btn ok sp" data-a="approve" data-id="${o.id}">Valider</button></div></div>`;
+const reviewRow = (o) => `<div class="pair"><div class="task wait"><div class="ic">${esc(o.icon)}</div><div class="sp"><b>${esc(o.title)}</b><small>${kidBadge(o.kidId)} ${o.isFocus ? '<span class="chip" style="padding:2px 7px;font-size:11px">⭐ Tâche en avant</span>' : ''}${dl(o.doneAt)}${o.dueDate && o.dueDate !== todayStr() ? `<span class="chip" style="padding:2px 7px;font-size:11px">Pour le ${frd(o.dueDate)}</span>` : ''}</small>${o.photoSkipped ? `<div class="mini" style="color:var(--ko);margin-top:3px">${ic('camera')} Photo non fournie${o.photoNote ? ' : ' + esc(o.photoNote) : ''}</div>` : ''}${reviewSteps(o)}</div>${o.hasPhoto ? `<img class="thumb" src="api/occurrences/${o.id}/photo" alt="Photo" data-a="viewphoto" data-id="${o.id}">` : ''}<span class="pts">+${reviewPts(o)}</span></div>
+      <div class="row" style="margin-top:8px"><button class="btn ko sp" data-a="refusesheet" data-id="${o.id}">Refuser</button><button class="btn ok sp" data-a="approve" data-id="${o.id}">Valider</button></div>
+      <button class="btn ghost full" style="margin-top:8px" data-a="msgsheet" data-id="${o.id}">Valider avec un message</button></div>`;
 const availableSection = () => (S.available || []).length ? `<div class="sec">À prendre aujourd'hui · ${S.available.length}</div>${S.available.map((o) => `<div class="task"><div class="ic">${esc(o.icon)}</div><div class="sp"><b>${esc(o.title)}</b><small>${o.claimMode === 'all' ? '<span class="chip" style="padding:2px 7px;font-size:11px">Pour tous</span>' : 'Premier arrivé'} · ${esc(o.label)}${o.takenBy && o.takenBy.length ? ` · déjà : <b>${esc(o.takenBy.join(', '))}</b>` : ''}</small></div><span class="pts">${o.points}</span></div>`).join('')}` : '';
 const claimedSection = () => (S.claimed || []).length ? `<div class="sec">Prises par les enfants, pas encore envoyées · ${S.claimed.length}</div><p class="mini" style="margin:-6px 2px 4px">Libère une mission si l'enfant ne la fait pas : elle redevient disponible.</p>${S.claimed.map((o) => `<div class="task"><div class="ic">${esc(o.icon)}</div><div class="sp"><b>${esc(o.title)}</b><small>${kidBadge(o.kidId)} ${o.kind === 'open' ? 'Prise le' : 'Pour le'} <b>${esc(frDate(o.dueDate))}</b>${o.label ? ' · ' + esc(o.label) : ''}</small></div><button class="btn ghost sm" data-a="freeocc" data-id="${o.id}">Libérer</button></div>`).join('')}` : '';
 const reviewList = () => {
@@ -447,8 +448,18 @@ function sheetTask() {
   ${F.kind === 'plan' && F.repeat !== 'date' ? '<button class="btn ghost sm full" style="margin-top:8px" data-a="savetpl">Enregistrer comme modèle</button>' : ''}
   ${F.id ? '<button class="btn ko full" style="margin-top:8px" data-a="deltask">Supprimer la tâche</button>' : ''}`;
 }
+// Emoji proposés pour un message à l'enfant (le clavier du téléphone en offre bien d'autres).
+const CHEER_EMOJI = ['👏', '🎉', '⭐', '💪', '👍', '❤️', '🙌', '😊', '🔥', '🏆', '✨', '🌟', '😉', '🤩', '👌', '💯'];
+const emojiBar = (target) => `<div class="emobar" role="group" aria-label="Emoji">${CHEER_EMOJI.map((e) => `<button type="button" data-a="emo" data-t="${target}" data-v="${e}" aria-label="${e}">${e}</button>`).join('')}</div>`;
+function sheetMsg() {
+  const f = S.F;
+  return `<h2>Valider avec un message</h2><p class="mini" style="margin-top:4px">${f.kid ? kidBadge(f.kid) + ' ' : ''}<b>${esc(f.title)}</b> · +${f.pts} pts</p>
+  <label for="f_msg">Message pour l'enfant</label><textarea id="f_msg" rows="4" maxlength="200" placeholder="Ex. Super, le lavabo était impeccable !" style="width:100%">${esc(f.msg)}</textarea>
+  ${emojiBar('f_msg')}<p class="mini" style="margin-top:4px">Il le lira sur sa mission et le recevra en notification. 200 caractères au maximum.</p>
+  <button class="btn ok full" style="margin-top:14px" data-a="msgsend">Valider et envoyer</button><button class="btn ghost full" style="margin-top:8px" data-a="closesheet">Annuler</button>`;
+}
 function sheetRefuse() {
-  return `<h2>Refuser la mission</h2><p class="mini" style="margin-top:4px">L'enfant la verra à refaire, avec ton motif.</p>${field('f_note', 'Motif (facultatif)', S.F.note || '', 'maxlength="200" placeholder="Ex. Le lit n\'est pas fait"')}<button class="btn ko full" style="margin-top:18px" data-a="refuse">Refuser</button>`;
+  return `<h2>Refuser la mission</h2><p class="mini" style="margin-top:4px">L'enfant la verra à refaire, avec ton motif.</p>${field('f_note', 'Motif (facultatif)', S.F.note || '', 'maxlength="200" placeholder="Ex. Le lit n\'est pas fait"')}${emojiBar('f_note')}<button class="btn ko full" style="margin-top:18px" data-a="refuse">Refuser</button>`;
 }
 function sheetFocus() {
   const k = S.kids.find((x) => x.id === S.F.id), F = S.F;
@@ -484,6 +495,13 @@ function sheetHist() {
     ? (buys.map(purchaseRow).join('') || '<p class="mini" style="padding:16px 0">Aucune récompense demandée.</p>')
     : `<div class="mini" style="margin:10px 0 2px">Gagnés : <b>+${gain}</b> · Dépensés : <b>${spent}</b> (sur les ${all.length} dernières lignes)</div>${chips}` + (pts.map(histRow).join('') || '<p class="mini" style="padding:16px 0">Aucun mouvement.</p>');
   return `<h2>Historique · ${name}</h2><div class="seg"><button class="${S.F.hs === 'rew' ? '' : 'on'}" data-a="hseg" data-v="pts">Points</button><button class="${S.F.hs === 'rew' ? 'on' : ''}" data-a="hseg" data-v="rew">Récompenses</button></div><div style="margin-top:6px">${body}</div>`;
+}
+// Valide une mission (avec les sous-tâches retenues par le parent) et un message facultatif pour l'enfant.
+async function approveOcc(id, note) {
+  const o = S.review.find((x) => x.id === id), body = o && o.stepsMode === 'each' ? { steps: o.steps.filter((x) => stepOn(o, x)).map((x) => x.id) } : {};
+  if (note && note.trim()) body.note = note.trim();
+  const r = await api(`occurrences/${id}/approve`, 'POST', body); confetti(); beep();
+  toast(`+${r.earned} pts pour ${kidName(r.kidId)}${r.awarded.length ? ` · bonus de série +${r.awarded[0].points}` : ''}${r.goalBonus ? ` · objectif de la semaine +${r.goalBonus}` : ''}${r.note ? ' · message envoyé' : ''}`);
 }
 // ---------- Équilibrer les points (Réglages) ----------
 const fmtAt = (ts) => { const d = new Date(ts); return `${d.toLocaleDateString('fr-BE', { weekday: 'short', day: 'numeric', month: 'short' })}, ${d.toLocaleTimeString('fr-BE', { hour: '2-digit', minute: '2-digit' })}`; };
@@ -888,6 +906,7 @@ function readInputs() {
   if (g('f_rt')) F.remindAt = g('f_rt').value;
   if (g('f_sbonus')) F.stepsBonus = g('f_sbonus').value;
   if (g('f_tbonus')) F.teamBonus = g('f_tbonus').value;
+  if (g('f_msg')) F.msg = g('f_msg').value;
   if (g('f_ftask')) F.ftask = g('f_ftask').value;
   if (g('f_fgoal')) F.fgoal = g('f_fgoal').value;
   if (g('f_fcheers')) F.fcheers = g('f_fcheers').value;
@@ -1021,12 +1040,21 @@ const A = {
     const l = x && !x.checked ? (added[id] = added[id] || []) : (desel[id] = desel[id] || []), i = l.indexOf(st);
     if (i >= 0) l.splice(i, 1); else l.push(st);
   },
-  async approve(d) {
-    const o = S.review.find((x) => x.id === Number(d.id)), body = o && o.stepsMode === 'each' ? { steps: o.steps.filter((x) => stepOn(o, x)).map((x) => x.id) } : {};
-    if (rvnote[d.id]) body.note = rvnote[d.id];
-    const r = await api(`occurrences/${d.id}/approve`, 'POST', body); delete rvnote[d.id]; confetti(); beep(); toast(`+${r.earned} pts pour ${kidName(r.kidId)}${r.awarded.length ? ` · bonus de série +${r.awarded[0].points}` : ''}${r.goalBonus ? ` · objectif de la semaine +${r.goalBonus}` : ''}`); },
-  refusesheet(d) { S.F = { id: Number(d.id), note: rvnote[d.id] || '' }; S.sheet = sheetRefuse; }, // le commentaire déjà écrit devient le motif
-  async refuse() { const id = S.F.id; await api(`occurrences/${id}/refuse`, 'POST', { note: val('f_note') }); delete rvnote[id]; S.sheet = null; toast('Renvoyé à l\'enfant'); },
+  approve(d) { return approveOcc(Number(d.id), ''); },
+  // Valider en envoyant un message : fiche de rédaction (avec une barre d'emoji), puis validation avec le message.
+  msgsheet(d) { const o = S.review.find((x) => x.id === Number(d.id)); S.F = { id: Number(d.id), msg: '', title: o ? o.title : '', kid: o ? o.kidId : null, pts: o ? reviewPts(o) : 0 }; S.sheet = sheetMsg; },
+  async msgsend() { const f = S.F; await approveOcc(f.id, f.msg); S.sheet = null; },
+  // Insère un emoji à la position du curseur, sans recharger la fiche (le clavier et le curseur restent en place).
+  emo(d) {
+    const ta = document.getElementById(d.t); if (!ta) return;
+    const a = ta.selectionStart == null ? ta.value.length : ta.selectionStart, z = ta.selectionEnd == null ? a : ta.selectionEnd;
+    if (ta.value.length - (z - a) + d.v.length > Number(ta.maxLength || 200)) return;
+    ta.value = ta.value.slice(0, a) + d.v + ta.value.slice(z);
+    const at = a + d.v.length; ta.focus(); ta.setSelectionRange(at, at);
+    if (S.F) { if (d.t === 'f_msg') S.F.msg = ta.value; else if (d.t === 'f_note') S.F.note = ta.value; }
+  },
+  refusesheet(d) { S.F = { id: Number(d.id), note: '' }; S.sheet = sheetRefuse; },
+  async refuse() { const id = S.F.id; await api(`occurrences/${id}/refuse`, 'POST', { note: val('f_note') }); S.sheet = null; toast('Renvoyé à l\'enfant'); },
   async balsheet() {
     const o = await api('balance');
     const kids = o.kids.filter((x) => x.tasks > 0);
@@ -1178,6 +1206,7 @@ const A = {
 
 // Actions qui ne changent que le formulaire ouvert : pas de rechargement des données, la fiche est mise à jour sur place
 // (même élément, même défilement, aucune animation d'ouverture rejouée).
+const NOREND = new Set(['emo']); // actions qui modifient le champ directement : aucun rechargement (le curseur et le clavier restent)
 const LOCAL = new Set(['balkid', 'baltarget', 'balminus', 'balplus', 'baltoggle', 'balask', 'balno', 'balapply', 'balyes', 'hseg', 'hfilter', 'hexp', 'photoskip', 'photoback', 'taskkid', 'taskmoment', 'shopkid', 'shoplimit', 'filterreset', 'fset', 'ftoggle', 'fall', 'fnone', 'kpick', 'fphoto', 'addstep', 'delstep', 'fshared', 'ractive', 'quick', 'ipick', 'icat', 'ichoose', 'iuse']);
 function renderSheetInPlace() {
   const sh = S.sheet && document.querySelector('.sheet-bg .sheet');
@@ -1196,6 +1225,7 @@ document.addEventListener('click', async (e) => {
   readInputs();
   try {
     await f(b.dataset);
+    if (NOREND.has(b.dataset.a)) return;
     if (LOCAL.has(b.dataset.a) && renderSheetInPlace()) return;
     if (S.view === 'parent' || S.view === 'kid') await loadData();
   } catch (err) {
@@ -1204,8 +1234,6 @@ document.addEventListener('click', async (e) => {
   }
   render();
 });
-
-document.addEventListener('input', (e) => { const t = e.target; if (t.dataset && t.dataset.rvnote) S.rvnote[t.dataset.rvnote] = t.value; }); // commentaire de validation : gardé sans recharger l'écran
 
 // Champs qui agissent au changement (liste d'enfants, objectif) : même logique que les boutons, sans animation.
 document.addEventListener('change', async (e) => {
@@ -1219,7 +1247,6 @@ document.addEventListener('change', async (e) => {
 let pulseBusy = false;
 async function pulseTick() {
   if (pulseBusy || document.hidden || S.sheet || S.offline) return;
-  if (document.activeElement && document.activeElement.classList.contains('rvnote')) return; // le parent écrit un commentaire : ne pas recharger l'écran
   const kid = S.view === 'kid' && S.me, parent = S.view === 'parent';
   if (!kid && !parent) return;
   pulseBusy = true;

@@ -398,3 +398,8 @@ html,body{overflow:hidden;overscroll-behavior:none}
 @media (max-width:499px){
   #phone{position:fixed;inset:0;width:auto;max-width:none;height:auto;max-height:none;margin:0;border-radius:0;box-shadow:none;border:0}
 }
+
+/* Message à l'enfant : barre d'emoji et zone de saisie */
+.emobar{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.emobar button{width:42px;height:42px;border-radius:12px;border:1px solid var(--line);background:#fff;font-size:22px;line-height:1;padding:0}
+#f_msg{padding:12px;border-radius:14px;border:1px solid var(--line);font:inherit;resize:vertical}
