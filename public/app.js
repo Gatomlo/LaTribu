@@ -597,8 +597,8 @@ function kidShop() {
 const purchasesSection = () => `<div class="sec">Demandes d'achat (${S.pending.length})</div>` + (S.pending.map((p) => `<div class="pair"><div class="task"><div class="ic">${esc(p.icon)}</div><div class="sp"><b>${esc(p.title)}</b><small>${kidBadge(p.kidId)} ${p.price} pts réservés</small></div></div>
   <div class="row" style="margin-top:8px"><button class="btn ko sp" data-a="refusebuy" data-id="${p.id}">Refuser</button><button class="btn ok sp" data-a="givebuy" data-id="${p.id}">Remis</button></div></div>`).join('') || emptyCard('Aucune demande.'));
 // Magasin vu par le parent : une seule liste (une récompense identique pour plusieurs enfants n'apparaît qu'une fois),
-// classée par fréquence puis par prix, avec un filtre par enfant.
-const SHOP_GROUPS = [['day', 'Chaque jour'], ['week', 'Chaque semaine'], ['month', 'Chaque mois'], ['none', 'Sans limite']];
+// classée par prix (fréquence rappelée sur chaque ligne), avec un filtre par enfant.
+const SHOP_LIMIT = { day: 'Chaque jour', week: 'Chaque semaine', month: 'Chaque mois', none: '' };
 function parentShops() {
   const kidF = S.kids.find((k) => k.id === S.shopKid) || null;
   const who = (r) => (r.kids.length === S.kids.length && S.kids.length > 1 ? kidBadge('all') : r.kids.map(kidBadge).join(''));
@@ -607,12 +607,10 @@ function parentShops() {
     const ks = kidF ? [kidF.id] : r.kids;
     return ks.map((id) => { const l = stockLabel(r.left[id], false); return l ? (ks.length > 1 ? `${kidBadge(id)}${l}` : l) : ''; }).filter(Boolean).join(' ');
   };
-  const row = (r) => `<div class="task" data-a="editreward" data-id="${r.id}"><div class="ic">${esc(r.icon)}</div><div class="sp"><b>${esc(r.title)}</b><small>${kidF ? '' : who(r) + ' '}${[AVAIL[r.availability], stock(r), r.validUntil ? `Jusqu'au ${frd(r.validUntil)}` : ''].filter(Boolean).join(' · ')}</small>${r.description ? `<div class="mini" style="margin-top:3px">${esc(r.description)}</div>` : ''}</div><span class="pts">${r.price} pts</span></div>`;
+  const row = (r) => `<div class="task" data-a="editreward" data-id="${r.id}"><div class="ic">${esc(r.icon)}</div><div class="sp"><b>${esc(r.title)}</b><small>${kidF ? '' : who(r) + ' '}${[SHOP_LIMIT[r.limit], AVAIL[r.availability], stock(r), r.validUntil ? `Jusqu'au ${frd(r.validUntil)}` : ''].filter(Boolean).join(' · ')}</small>${r.description ? `<div class="mini" style="margin-top:3px">${esc(r.description)}</div>` : ''}</div><span class="pts">${r.price} pts</span></div>`;
   const shown = S.rewards.filter(shopMatch);
-  const groups = SHOP_GROUPS.map(([lim, label]) => {
-    const items = shown.filter((r) => r.limit === lim).sort((a, b) => a.price - b.price || a.id - b.id);
-    return items.length ? `<div class="sec">${label} (${items.length})</div>${items.map(row).join('')}` : '';
-  }).join('');
+  const items = shown.slice().sort((a, b) => a.price - b.price || a.id - b.id); // prix d'abord, la fréquence est rappelée sur chaque ligne
+  const groups = items.length ? `<div class="sec">Récompenses (${items.length})</div>${items.map(row).join('')}` : '';
   return `<div class="row" style="gap:8px"><h2 class="sp">Magasins</h2>${filterButton('shops')}<button class="btn sm" data-a="newreward">${ic('plus')}Ajouter</button></div>${filterSummary('shops')}`
     + (groups || emptyCard('Aucune récompense.'))
     + [['accessory', 'Accessoires'], ['avatar', 'Avatars'], ['scene', 'Décors']].map(([kind, label]) => `<div class="sec">${label} (communs)</div>${S.accessories.filter((x) => x.kind === kind).map((x) => `<div class="task" data-a="accprice" data-id="${x.id}"><div class="ic" style="background:none;padding:0">${avatar({ name: '', palette: 0, look: {} }, 44, { look: tryOn(x) })}</div><div class="sp"><b>${esc(x.title)}</b>${x.minLevel > 1 ? `<small>Niveau ${x.minLevel}</small>` : ''}</div><span class="pts">${x.price} pts</span></div>`).join('')}`).join('');
