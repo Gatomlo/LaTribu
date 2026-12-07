@@ -657,13 +657,23 @@ async function pushOn() {
   const { publicKey } = await api('push/key');
   const sub = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(publicKey) });
   await api('push/subscribe', 'POST', sub.toJSON());
+  try { localStorage.removeItem('tribu_push_off'); } catch { /* stockage indisponible */ }
 }
 // À chaque ouverture : l'abonnement est réenregistré côté serveur (base restaurée, appareil renouvelé) et
 // recréé si les clés du serveur ont changé. Les réglages de notification, eux, vivent côté serveur.
 async function pushSync() {
   if (!pushSupported() || Notification.permission !== 'granted') return;
-  const reg = await swReady(), sub = reg && await reg.pushManager.getSubscription();
-  if (!sub) return;
+  const reg = await swReady();
+  if (!reg) return;
+  let sub = await reg.pushManager.getSubscription();
+  if (!sub) {
+    // Autorisation accordée mais abonnement perdu (expiré, renouvelé par le navigateur) : on le recrée en silence,
+    // sauf si les notifications ont été coupées volontairement sur cet appareil.
+    try { if (localStorage.getItem('tribu_push_off')) return; } catch { /* stockage indisponible */ }
+    const { publicKey: k } = await api('push/key');
+    sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(k) });
+    return api('push/subscribe', 'POST', sub.toJSON());
+  }
   const { publicKey } = await api('push/key'), want = keyBytes(publicKey), have = sub.options && sub.options.applicationServerKey;
   if (have && (have.byteLength !== want.length || new Uint8Array(have).some((b, i) => b !== want[i]))) {
     await sub.unsubscribe();
@@ -695,6 +705,7 @@ async function pushOff(keepBrowserSub) {
   if (!pushSupported() || Notification.permission !== 'granted') return; // jamais abonné : rien à retirer
   const reg = await swReady();
   const sub = reg && await reg.pushManager.getSubscription();
+  if (!keepBrowserSub) { try { localStorage.setItem('tribu_push_off', '1'); } catch { /* stockage indisponible */ } }
   if (sub) { await api('push/unsubscribe', 'POST', { endpoint: sub.endpoint }); if (!keepBrowserSub) await sub.unsubscribe(); }
 }
 // ---------- Installation sur l'écran d'accueil ----------
