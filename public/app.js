@@ -689,11 +689,13 @@ function pushBanner() {
     : ['Reste informé', "Active les notifications pour savoir quand une mission ou une demande t'attend.", true];
   return `<div class="card" style="display:flex;gap:12px;align-items:flex-start;border:1.5px solid var(--acc)"><span style="color:var(--acc);margin-top:2px">${ic('bell')}</span><div class="sp"><b>${title}</b><div class="mini" style="margin-top:2px">${text}</div><div class="row" style="margin-top:10px;gap:8px">${canEnable ? '<button class="btn sm" data-a="pushtoggle">Activer</button>' : ''}<button class="btn ghost sm" data-a="pushlater">Plus tard</button></div></div></div>`;
 }
-async function pushOff() {
+// keepBrowserSub : à la déconnexion, on détache seulement l'appareil côté serveur (plus de notifications du profil
+// quitté) mais on garde l'abonnement du navigateur ; `pushSync` le rattache au profil suivant à la connexion.
+async function pushOff(keepBrowserSub) {
   if (!pushSupported() || Notification.permission !== 'granted') return; // jamais abonné : rien à retirer
   const reg = await swReady();
   const sub = reg && await reg.pushManager.getSubscription();
-  if (sub) { await api('push/unsubscribe', 'POST', { endpoint: sub.endpoint }); await sub.unsubscribe(); }
+  if (sub) { await api('push/unsubscribe', 'POST', { endpoint: sub.endpoint }); if (!keepBrowserSub) await sub.unsubscribe(); }
 }
 // ---------- Installation sur l'écran d'accueil ----------
 // Android/Chrome : invite native (beforeinstallprompt). iPhone et autres navigateurs : mode d'emploi.
@@ -960,7 +962,7 @@ const A = {
     const pin = S.pin; S.pin = '';
     try { await api(`kids/${S.kidId}/login`, 'POST', { pin }); S.tab = 'home'; await refresh(); toast('Session ouverte sur ce téléphone'); } catch (e) { toast(e.message); }
   },
-  async logout() { try { localStorage.removeItem(CKEY); } catch { /* sans importance */ } try { await pushOff(); } catch { /* sans importance */ } await api('logout', 'POST', {}); S.tab = 'home'; await refresh(); },
+  async logout() { try { localStorage.removeItem(CKEY); } catch { /* sans importance */ } try { await pushOff(true); } catch { /* sans importance */ } await api('logout', 'POST', {}); S.tab = 'home'; await refresh(); },
   tab(d) { S.tab = d.t; $('#app').scrollTop = 0; },
   async closesheet() { if (S.sheet === sheetCelebrate) await api('me/seen', 'POST', {}); S.sheet = null; },
   async celebrated() { await api('me/seen', 'POST', {}); S.sheet = null; },
